@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { Ltr } from "@/components/Ltr";
 import { SectionLabel } from "@/components/SectionLabel";
 import type { Dictionary, Lang } from "@/lib/i18n";
@@ -96,7 +97,7 @@ export function AboutPhilosophy({ d, lang }: { d: Dictionary; lang: Lang }) {
       <div className="shell">
         <SectionLabel index={p.index} label={p.eyebrow} accent={p.eyebrowAccent} />
 
-        <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-12 lg:gap-12">
+        <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-12 lg:gap-12" data-reveal>
           <h2 className="display-lg lg:col-span-8">{p.title}</h2>
           <p className="label-en hidden self-end text-muted lg:col-span-4 lg:block lg:text-end">
             {p.eyebrowAccent} — {p.pillarsTitle}
@@ -141,8 +142,13 @@ export function AboutPhilosophy({ d, lang }: { d: Dictionary; lang: Lang }) {
 
         {/* Numbered pillars */}
         <div className="mt-16 grid gap-px border border-line bg-line md:grid-cols-3">
-          {p.pillars.map((pillar) => (
-            <article key={pillar.no} className="group flex flex-col bg-surface p-7 transition-colors duration-500 hover:bg-band lg:p-10">
+          {p.pillars.map((pillar, index) => (
+            <article
+              key={pillar.no}
+              data-reveal
+              style={{ "--reveal-delay": `${index * 90}ms` } as CSSProperties}
+              className="group flex flex-col bg-surface p-7 transition-colors duration-500 hover:bg-band lg:p-10"
+            >
               <div className="flex items-start justify-between gap-4">
                 <span className="font-en text-5xl font-light leading-none tracking-[-0.04em] lg:text-6xl">{pillar.no}</span>
                 {lang === "ar" ? <span className="label-en pt-1 text-end text-muted">{pillar.en}</span> : null}

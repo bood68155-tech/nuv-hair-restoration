@@ -13,6 +13,7 @@ import {
   type NoticeState,
 } from "@/components/admin/ui";
 import { formatDate, formatNumber } from "@/lib/format";
+import { DateInput } from "@/components/DateInput";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import {
   DOC_TYPES,
@@ -208,7 +209,7 @@ export function DocumentsTab({ d, lang, documents, patients, appointments, reloa
           </FormField>
 
           <FormField label={f.signed_at} htmlFor="dc-signed">
-            <input
+            <DateInput
               id="dc-signed"
               type="date"
               className="field"

@@ -1,5 +1,7 @@
 "use client";
 
+import type { CSSProperties } from "react";
+
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { Ltr } from "@/components/Ltr";
@@ -33,7 +35,7 @@ export function PackagesSection({
       <div className="shell">
         <SectionLabel index={p.index} label={p.eyebrow} accent={p.eyebrowAccent} />
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-end">
+        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-end" data-reveal>
           <h2 className="display-lg lg:col-span-7">{p.title}</h2>
           <p className="text-base leading-8 text-muted lg:col-span-5">{p.lead}</p>
         </div>
@@ -49,6 +51,8 @@ export function PackagesSection({
             return (
               <article
                 key={pkg.id}
+                data-reveal
+                style={{ "--reveal-delay": `${index * 90}ms` } as CSSProperties}
                 className={`flex flex-col p-7 transition-colors duration-500 lg:p-9 ${
                   selected ? "bg-band" : "bg-surface hover:bg-band/70"
                 }`}

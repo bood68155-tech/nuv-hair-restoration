@@ -88,6 +88,15 @@ try {
   );
   const loginPage = await call("/admin/login");
   check("GET /admin/login → 200 sign-in form", loginPage.res.status === 200 && loginPage.text.includes("كلمة مرور العيادة"));
+  const loginPageEn = await call("/admin/login", { headers: { Cookie: "nuv_lang=en" } });
+  check(
+    "GET /admin/login (en cookie) → LTR English form",
+    loginPageEn.text.includes('lang="en"') && loginPageEn.text.includes('dir="ltr"') && loginPageEn.text.includes("Clinic password"),
+  );
+  check(
+    "Language switch: both options on / and /admin/login",
+    home.text.includes('aria-label="اللغة"') && home.text.includes(">EN<") && home.text.includes(">ع<") && loginPage.text.includes(">EN<"),
+  );
 
   /* ------------------------------ Admin auth ------------------------------ */
   const anonPatients = await call("/api/patients");
@@ -119,6 +128,14 @@ try {
   const admin = await call("/admin");
   check("GET /admin with session → 200", admin.res.status === 200, admin.res.status);
   check("Admin (ar): title renders", admin.text.includes("إدارة العيادة") && admin.text.includes("استشارات جديدة"));
+  // Raw fetch: call() always sends the admin cookie alone.
+  const adminEnText = await (
+    await fetch(`${BASE}/admin`, { headers: { Cookie: `nuv_lang=en; ${authCookie}` } })
+  ).text();
+  check(
+    "Admin (en cookie) → LTR English dashboard",
+    adminEnText.includes('dir="ltr"') && adminEnText.includes("Clinic management") && adminEnText.includes("New consultations"),
+  );
 
   /* ------------------------------ Lists ------------------------------ */
   const pkgs = await call("/api/packages");

@@ -70,7 +70,7 @@ export function GraftCalculator({ d, lang }: { d: Dictionary; lang: Lang }) {
       <div className="shell">
         <SectionLabel index={c.index} label={c.eyebrow} accent={c.eyebrowAccent} />
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-end">
+        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-end" data-reveal>
           <h2 className="display-lg lg:col-span-7">{c.title}</h2>
           <p className="text-base leading-8 text-muted lg:col-span-5">{c.lead}</p>
         </div>
@@ -209,7 +209,7 @@ export function GraftCalculator({ d, lang }: { d: Dictionary; lang: Lang }) {
               <a
                 href="#book"
                 aria-disabled={!estimate}
-                className={`btn w-full ${
+                className={`btn btn-wrap w-full ${
                   estimate
                     ? "border-canvas bg-canvas text-ink hover:bg-canvas/90"
                     : "pointer-events-none border-canvas/40 text-canvas opacity-40"

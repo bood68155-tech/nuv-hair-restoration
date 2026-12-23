@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
-import { Check, Download, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { Fragment, useMemo, useState, type FormEvent } from "react";
+import { ArrowUpRight, Check, ChevronDown, Download, FileText, LoaderCircle, Plus, Trash2, X } from "lucide-react";
 import { Ltr } from "@/components/Ltr";
+import { DateInput } from "@/components/DateInput";
 import {
   EmptyRow,
   FormField,
@@ -23,6 +24,7 @@ import {
   type AppointmentRow,
   type AppointmentStatus,
   type BookingSource,
+  type ConsentDocumentRow,
   type Doctor,
   type HairPackage,
   type Patient,
@@ -38,7 +40,10 @@ interface Props {
   doctors: Doctor[];
   patients: Patient[];
   packages: HairPackage[];
+  documents: ConsentDocumentRow[];
   reload: () => Promise<void>;
+  /** Jump from an appointment straight into the patient's medical file. */
+  onOpenPatient: (patientId: string) => void;
 }
 
 const STATUS_STYLES: Record<AppointmentStatus, string> = {
@@ -74,7 +79,18 @@ const EMPTY_FORM: CreateForm = {
   notes: "",
 };
 
-export function AppointmentsTab({ d, lang, today, appointments, doctors, patients, packages, reload }: Props) {
+export function AppointmentsTab({
+  d,
+  lang,
+  today,
+  appointments,
+  doctors,
+  patients,
+  packages,
+  documents,
+  reload,
+  onOpenPatient,
+}: Props) {
   const t = d.admin.appointments;
   const c = d.admin.common;
 
@@ -87,8 +103,15 @@ export function AppointmentsTab({ d, lang, today, appointments, doctors, patient
   const [exporting, setExporting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
+  const [openFileId, setOpenFileId] = useState<string | null>(null);
 
   const activeDoctors = useMemo(() => doctors.filter((doc) => doc.is_active), [doctors]);
+  const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients]);
+  const docsByPatient = useMemo(() => {
+    const counts = new Map<string, number>();
+    documents.forEach((doc) => counts.set(doc.patient_id, (counts.get(doc.patient_id) ?? 0) + 1));
+    return counts;
+  }, [documents]);
 
   const filtered = useMemo(
     () =>
@@ -269,7 +292,7 @@ export function AppointmentsTab({ d, lang, today, appointments, doctors, patient
         </FormField>
 
         <FormField label={t.filterMonth} htmlFor="ap-export-month" className="w-full sm:w-44">
-          <input
+          <DateInput
             id="ap-export-month"
             type="month"
             className="field"
@@ -368,7 +391,7 @@ export function AppointmentsTab({ d, lang, today, appointments, doctors, patient
             </FormField>
 
             <FormField label={t.date} htmlFor="ap-new-date">
-              <input
+              <DateInput
                 id="ap-new-date"
                 type="date"
                 className="field"
@@ -503,14 +526,34 @@ export function AppointmentsTab({ d, lang, today, appointments, doctors, patient
             ) : (
               filtered.map((item) => {
                 const busy = busyId === item.id;
+                const fileOpen = openFileId === item.id;
+                const patient = patientById.get(item.patient_id);
+                const docCount = docsByPatient.get(item.patient_id) ?? 0;
+                const none = d.admin.docPage.none;
                 return (
-                  <tr key={item.id} className="transition-colors hover:bg-wash">
+                  <Fragment key={item.id}>
+                  <tr className="transition-colors hover:bg-wash">
                     <Td>
                       <span className="block font-medium">{item.patient_name}</span>
                       <span className="font-en mt-0.5 block text-xs text-muted" dir="ltr">
                         {item.patient_phone}
                       </span>
                       <span className="label-en mt-1 block text-muted">{item.patient_norwood_stage}</span>
+                      <button
+                        type="button"
+                        onClick={() => setOpenFileId(fileOpen ? null : item.id)}
+                        aria-expanded={fileOpen}
+                        aria-controls={`ap-file-${item.id}`}
+                        className="mt-2 inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted transition-colors hover:text-ink"
+                      >
+                        <FileText size={12} strokeWidth={1.6} />
+                        {fileOpen ? t.hideFile : t.patientFile}
+                        <ChevronDown
+                          size={12}
+                          strokeWidth={1.8}
+                          className={`transition-transform duration-300 ${fileOpen ? "rotate-180" : ""}`}
+                        />
+                      </button>
                     </Td>
                     <Td>{item.doctor_name}</Td>
                     <Td>
@@ -605,6 +648,42 @@ export function AppointmentsTab({ d, lang, today, appointments, doctors, patient
                       </div>
                     </Td>
                   </tr>
+                  {fileOpen ? (
+                    <tr id={`ap-file-${item.id}`} className="bg-wash">
+                      <td colSpan={9} className="border-b border-line px-4 py-5">
+                        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
+                          <dl className="grid flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                            {[
+                              [d.admin.patients.form.age, patient?.age === null || patient?.age === undefined ? none : String(patient.age)],
+                              [d.admin.patients.form.norwood_stage, patient?.norwood_stage ?? none],
+                              [d.admin.patients.form.donor_density, patient?.donor_density || none],
+                              [d.admin.patients.form.allergies, patient?.allergies || none],
+                              [d.admin.patients.form.chronic_conditions, patient?.chronic_conditions || none],
+                              [d.admin.documents.countLabel, formatNumber(docCount)],
+                            ].map(([label, value]) => (
+                              <div key={label}>
+                                <dt className="label-en text-muted">{label}</dt>
+                                <dd className="mt-1 text-sm leading-6">{value}</dd>
+                              </div>
+                            ))}
+                            <div className="sm:col-span-2 xl:col-span-3">
+                              <dt className="label-en text-muted">{d.admin.patients.form.surgeon_notes}</dt>
+                              <dd className="mt-1 text-sm leading-6">{patient?.surgeon_notes || none}</dd>
+                            </div>
+                          </dl>
+                          <button
+                            type="button"
+                            className="btn btn-outline btn-sm shrink-0 self-start"
+                            onClick={() => onOpenPatient(item.patient_id)}
+                          >
+                            {t.openFile}
+                            <ArrowUpRight size={13} strokeWidth={1.6} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ) : null}
+                  </Fragment>
                 );
               })
             )}

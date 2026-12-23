@@ -43,6 +43,7 @@ const ar = {
     admin: "لوحة العيادة",
     langShort: "EN",
     langFull: "English",
+    langLabel: "اللغة",
     menu: "القائمة",
   },
   hero: {
@@ -443,6 +444,9 @@ const ar = {
       deletedOk: "حُذف الموعد.",
       conflict: "الطبيب لديه حجز نشط في هذا الوقت. اختر وقتاً آخر.",
       noPatientsHint: "أضف مريضاً من تبويب المرضى أولاً.",
+      patientFile: "ملف المريض",
+      hideFile: "إخفاء الملف",
+      openFile: "فتح الملف الكامل",
     },
     patients: {
       searchPlaceholder: "ابحث بالاسم أو رقم الجوال…",
@@ -683,6 +687,7 @@ const en: Dictionary = {
     admin: "Admin",
     langShort: "ع",
     langFull: "العربية",
+    langLabel: "Language",
     menu: "Menu",
   },
   hero: {
@@ -1079,6 +1084,9 @@ const en: Dictionary = {
       deletedOk: "Appointment deleted.",
       conflict: "This doctor already has an active booking in this slot. Pick another time.",
       noPatientsHint: "Add a patient from the Patients tab first.",
+      patientFile: "Patient file",
+      hideFile: "Hide file",
+      openFile: "Open full file",
     },
     patients: {
       searchPlaceholder: "Search by name or phone…",

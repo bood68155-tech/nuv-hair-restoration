@@ -2,11 +2,18 @@
 
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
+import { LANG_COOKIE_VALUE_MAX_AGE } from "@/lib/langCookie";
 import type { Lang } from "@/lib/i18n";
 
+const OPTIONS: { value: Lang; label: string; font: string; title: string }[] = [
+  { value: "ar", label: "ع", font: "font-ar text-[15px] leading-none", title: "العربية" },
+  { value: "en", label: "EN", font: "font-en text-[13px] leading-none tracking-[0.06em]", title: "English" },
+];
+
 /**
- * Switches between Arabic (RTL) and English (LTR) by persisting the choice
- * in a cookie and re-rendering the server components.
+ * Inline EN / ع switch. It matches the quiet header links instead of a button
+ * box, writes the `nuv_lang` cookie and re-renders the server components so
+ * <html lang> and <html dir> follow the choice on every route.
  */
 export function LanguageToggle({
   lang,
@@ -20,23 +27,44 @@ export function LanguageToggle({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  function toggle() {
-    const next: Lang = lang === "ar" ? "en" : "ar";
-    document.cookie = `nuv_lang=${next};path=/;max-age=31536000;samesite=lax`;
+  function choose(next: Lang) {
+    if (next === lang) return;
+    document.cookie = `nuv_lang=${next};path=/;max-age=${LANG_COOKIE_VALUE_MAX_AGE};samesite=lax`;
     startTransition(() => {
       router.refresh();
     });
   }
 
   return (
-    <button
-      type="button"
-      onClick={toggle}
-      disabled={pending}
-      aria-label={lang === "ar" ? "Switch to English" : "التبديل إلى العربية"}
-      className={`label-en inline-flex h-9 min-w-9 items-center justify-center border border-line px-2.5 text-ink transition-colors hover:border-ink hover:bg-ink hover:text-canvas disabled:opacity-50 ${className}`}
+    <div
+      role="group"
+      aria-label={label}
+      className={`flex items-center gap-2 ${pending ? "opacity-60" : ""} ${className}`}
     >
-      {pending ? "…" : label}
-    </button>
+      {OPTIONS.map((option, index) => {
+        const active = option.value === lang;
+        return (
+          <span key={option.value} className="flex items-center gap-2">
+            {index > 0 ? <span aria-hidden className="h-3 w-px bg-line" /> : null}
+            <button
+              type="button"
+              lang={option.value}
+              onClick={() => choose(option.value)}
+              disabled={pending}
+              aria-pressed={active}
+              aria-label={option.title}
+              title={option.title}
+              className={`border-b px-0.5 pb-0.5 transition-colors ${
+                active
+                  ? "border-ink text-ink"
+                  : "border-transparent text-muted hover:border-line-strong hover:text-ink"
+              } ${option.font}`}
+            >
+              {option.label}
+            </button>
+          </span>
+        );
+      })}
+    </div>
   );
 }

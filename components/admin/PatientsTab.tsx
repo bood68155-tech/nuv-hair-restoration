@@ -21,6 +21,8 @@ interface Props {
   lang: Lang;
   patients: Patient[];
   reload: () => Promise<void>;
+  /** When set, that patient's medical file opens automatically. */
+  focusPatientId?: string | null;
 }
 
 interface PatientForm {
@@ -49,7 +51,7 @@ const EMPTY_FORM: PatientForm = {
 
 const PHONE_RE = /^\+?[0-9\s\-()]{7,20}$/;
 
-export function PatientsTab({ d, patients, reload }: Props) {
+export function PatientsTab({ d, patients, reload, focusPatientId = null }: Props) {
   const t = d.admin.patients;
   const c = d.admin.common;
   const f = t.form;
@@ -62,6 +64,7 @@ export function PatientsTab({ d, patients, reload }: Props) {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<NoticeState>(null);
   const formRef = useRef<HTMLFormElement>(null);
+  const handledFocusRef = useRef<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -104,6 +107,16 @@ export function PatientsTab({ d, patients, reload }: Props) {
     setNotice(null);
     setShowForm(true);
   }
+
+  // Arriving from an appointment row: open that patient's file once.
+  useEffect(() => {
+    if (!focusPatientId || handledFocusRef.current === focusPatientId) return;
+    const patient = patients.find((item) => item.id === focusPatientId);
+    if (!patient) return;
+    handledFocusRef.current = focusPatientId;
+    openEdit(patient);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [focusPatientId, patients]);
 
   function closeForm() {
     setShowForm(false);

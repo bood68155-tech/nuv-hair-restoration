@@ -129,7 +129,8 @@ app/
 components/
   landing/                 Hero, philosophy, packages, calculator,
                            timeline, 3D scene slot, booking engine
-  admin/                   Admin tabs and shared UI
+  admin/                   Admin tabs and shared UI (an appointment row opens
+                           the patient's medical snapshot and full file)
 db/                        schema.sql, seed.sql
 lib/                       db, validation, i18n, estimates, assistant
 types/clinic.ts            Shared domain types
@@ -137,8 +138,27 @@ types/clinic.ts            Shared domain types
 
 ## Bilingual UI
 
-All copy lives in `lib/i18n.ts`. A language cookie (`nuv_lang`) switches
-`lang`/`dir` on `<html>` and the toggle in the header. Arabic is the default.
+All copy lives in `lib/i18n.ts`. The header carries a quiet `EN | ع` switch
+(`components/LanguageToggle.tsx`) that matches the other header links. It writes
+the `nuv_lang` cookie (one year, `path=/`) and calls `router.refresh()`, so the
+server re-renders with the new `<html lang>` and `<html dir>` — no reload and no
+page flash. The switch is on `/`, `/admin` and `/admin/login`; Arabic is the
+default. The cookie name and max-age live in `lib/langCookie.ts` so the client
+switch and the server reader cannot drift apart.
+
+Native date inputs paint their own localized placeholder, which mirrors into
+unreadable text on an Arabic browser. `components/DateInput.tsx` keeps the
+native picker, hides that placeholder while the field is empty, and shows a
+neutral `dd / mm / yyyy` hint instead.
+
+## Motion
+
+`components/ScrollReveal.tsx` reveals blocks marked with `data-reveal` as they
+enter the viewport, using one `IntersectionObserver` per page. Only `opacity`
+and `transform` animate, the hidden state is gated by the `reveal-ready` class on
+`<html>` (so content is visible without JavaScript), and
+`prefers-reduced-motion: reduce` removes the animation entirely. Sticky headers
+use a solid `bg-canvas`, so scrolled text never shows through.
 
 ## Phase 2 — 3D scalp mapper
 

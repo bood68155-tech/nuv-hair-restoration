@@ -38,7 +38,7 @@ export function SiteHeader({ d, lang }: { d: Dictionary; lang: Lang }) {
           <a href="/admin" className="link-line hidden text-sm text-muted hover:text-ink md:inline-flex">
             {d.nav.admin}
           </a>
-          <LanguageToggle lang={lang} label={d.nav.langShort} />
+          <LanguageToggle lang={lang} label={d.nav.langLabel} />
           <a href="#book" className="btn btn-primary btn-sm hidden sm:inline-flex">
             {d.nav.book}
           </a>

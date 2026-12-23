@@ -1,7 +1,8 @@
 import { cookies } from "next/headers";
+import { LANG_COOKIE } from "@/lib/langCookie";
 import type { Lang } from "@/lib/i18n";
 
-export const LANG_COOKIE = "nuv_lang";
+export { LANG_COOKIE, LANG_COOKIE_VALUE_MAX_AGE } from "@/lib/langCookie";
 
 /** Read the current language in a Server Component. Defaults to Arabic. */
 export async function getLang(): Promise<Lang> {

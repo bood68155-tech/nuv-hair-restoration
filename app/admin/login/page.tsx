@@ -43,7 +43,7 @@ export default async function AdminLoginPage({
               {d.admin.brand}
             </span>
           </Link>
-          <LanguageToggle lang={lang} label={d.nav.langShort} />
+          <LanguageToggle lang={lang} label={d.nav.langLabel} />
         </div>
       </header>
 

@@ -1,4 +1,5 @@
 import { BookingProvider } from "@/components/BookingProvider";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { AboutPhilosophy } from "@/components/landing/AboutPhilosophy";
 import { BookingEngine } from "@/components/landing/BookingEngine";
 import { GraftCalculator } from "@/components/landing/GraftCalculator";
@@ -24,6 +25,7 @@ export default async function HomePage() {
 
   return (
     <BookingProvider>
+      <ScrollReveal />
       <SiteHeader d={d} lang={lang} />
       <main>
         <Hero d={d} lang={lang} />

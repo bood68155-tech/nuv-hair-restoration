@@ -67,6 +67,7 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [focusPatient, setFocusPatient] = useState<string | null>(null);
 
   /** Manual refresh (button + after every create/update/delete in the tabs). */
   const loadAll = useCallback(async () => {
@@ -133,7 +134,7 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
             <Link href="/" className="link-line hidden text-sm text-muted hover:text-ink sm:inline-flex">
               {a.backToSite}
             </Link>
-            <LanguageToggle lang={lang} label={d.nav.langShort} />
+            <LanguageToggle lang={lang} label={d.nav.langLabel} />
             <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadAll()} disabled={loading}>
               {loading ? (
                 <LoaderCircle size={14} className="animate-spin" />
@@ -247,10 +248,21 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
               doctors={data.doctors}
               patients={data.patients}
               packages={data.packages}
+              documents={data.documents}
               reload={loadAll}
+              onOpenPatient={(patientId) => {
+                setFocusPatient(patientId);
+                setTab("patients");
+              }}
             />
           ) : tab === "patients" ? (
-            <PatientsTab d={d} lang={lang} patients={data.patients} reload={loadAll} />
+            <PatientsTab
+              d={d}
+              lang={lang}
+              patients={data.patients}
+              reload={loadAll}
+              focusPatientId={focusPatient}
+            />
           ) : tab === "doctors" ? (
             <DoctorsTab d={d} lang={lang} doctors={data.doctors} reload={loadAll} />
           ) : tab === "documents" ? (

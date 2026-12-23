@@ -97,7 +97,7 @@ export function HairClinicSceneSlot({ d, lang }: { d: Dictionary; lang: Lang }) 
       <div className="shell">
         <SectionLabel index={s.index} label={s.eyebrow} accent={s.eyebrowAccent} />
 
-        <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-14">
+        <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-14" data-reveal>
           {/* Copy column */}
           <div className="flex flex-col lg:col-span-5">
             <span className="chip chip-dot w-fit border-line-strong">

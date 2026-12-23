@@ -16,6 +16,7 @@ import {
 import { useBooking } from "@/components/BookingProvider";
 import { Ltr } from "@/components/Ltr";
 import { SectionLabel } from "@/components/SectionLabel";
+import { DateInput } from "@/components/DateInput";
 import { formatDate, formatNumber, formatUsd } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import {
@@ -394,12 +395,12 @@ export function BookingEngine({
       <div className="shell">
         <SectionLabel index={b.index} label={b.eyebrow} accent={b.eyebrowAccent} />
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-end">
+        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-end" data-reveal>
           <h2 className="display-lg lg:col-span-7">{b.title}</h2>
           <p className="text-base leading-8 text-muted lg:col-span-5">{b.lead}</p>
         </div>
 
-        <div className="mt-12 grid gap-px border border-line bg-line lg:grid-cols-12">
+        <div className="mt-12 grid gap-px border border-line bg-line lg:grid-cols-12" data-reveal>
           {/* ------------------------------ Main panel ------------------------------ */}
           <div className="bg-surface p-6 sm:p-9 lg:col-span-7 lg:p-12">
             {success ? (
@@ -509,7 +510,7 @@ export function BookingEngine({
                         <label htmlFor="bk-date" className={labelCls}>
                           {b.date}
                         </label>
-                        <input
+                        <DateInput
                           id="bk-date"
                           type="date"
                           className={`field mt-2 ${errors.date ? "field-error" : ""}`}
