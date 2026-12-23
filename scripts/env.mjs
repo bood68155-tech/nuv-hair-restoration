@@ -28,14 +28,27 @@ export function loadEnv() {
   }
 }
 
+const URL_KEYS = [
+  "DATABASE_URL",
+  "POSTGRES_URL",
+  "NEON_DATABASE_URL",
+  "POSTGRES_PRISMA_URL",
+  "POSTGRES_URL_NON_POOLING",
+];
+
 export function requireDatabaseUrl() {
   loadEnv();
-  const url = process.env.DATABASE_URL;
-  if (!url) {
-    console.error("DATABASE_URL is missing. Copy .env.example to .env.local and set your Neon URL.");
-    process.exit(1);
+  for (const key of URL_KEYS) {
+    const value = process.env[key]?.trim();
+    if (value) {
+      if (key !== "DATABASE_URL") console.log(`Using connection string from ${key}.`);
+      return value;
+    }
   }
-  return url;
+  console.error(
+    `No database connection string found. Set one of ${URL_KEYS.join(", ")} in .env.local.`,
+  );
+  process.exit(1);
 }
 
 export async function createPool() {
