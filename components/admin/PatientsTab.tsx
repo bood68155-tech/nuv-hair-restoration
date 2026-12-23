@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { LoaderCircle, Plus, Search, X } from "lucide-react";
 import {
   EmptyRow,
+  EmptyState,
   FormField,
   Notice,
   TableWrap,
@@ -12,17 +13,25 @@ import {
   readError,
   type NoticeState,
 } from "@/components/admin/ui";
-import { formatNumber } from "@/lib/format";
+import { formatDate, formatNumber } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
-import { NORWOOD_STAGES, type Patient } from "@/types/clinic";
+import { NORWOOD_STAGES, type AppointmentRow, type Patient } from "@/types/clinic";
 
 interface Props {
   d: Dictionary;
   lang: Lang;
   patients: Patient[];
+  /** Used for the planned graft range and the last visit badge. */
+  appointments: AppointmentRow[];
   reload: () => Promise<void>;
   /** When set, that patient's medical file opens automatically. */
   focusPatientId?: string | null;
+}
+
+interface PatientPlan {
+  min: number;
+  max: number;
+  lastDate: string | null;
 }
 
 interface PatientForm {
@@ -51,12 +60,13 @@ const EMPTY_FORM: PatientForm = {
 
 const PHONE_RE = /^\+?[0-9\s\-()]{7,20}$/;
 
-export function PatientsTab({ d, patients, reload, focusPatientId = null }: Props) {
+export function PatientsTab({ d, lang, patients, appointments, reload, focusPatientId = null }: Props) {
   const t = d.admin.patients;
   const c = d.admin.common;
   const f = t.form;
 
   const [query, setQuery] = useState("");
+  const [stageFilter, setStageFilter] = useState("");
   const [form, setForm] = useState<PatientForm>(EMPTY_FORM);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
@@ -66,16 +76,32 @@ export function PatientsTab({ d, patients, reload, focusPatientId = null }: Prop
   const formRef = useRef<HTMLFormElement>(null);
   const handledFocusRef = useRef<string | null>(null);
 
+  const plans = useMemo(() => {
+    const map = new Map<string, PatientPlan>();
+    for (const item of appointments) {
+      if (item.status === "cancelled") continue;
+      const current = map.get(item.patient_id);
+      const lastDate = !current?.lastDate || item.appointment_date > current.lastDate ? item.appointment_date : current.lastDate;
+      map.set(item.patient_id, {
+        min: Math.max(current?.min ?? 0, item.estimated_min_grafts),
+        max: Math.max(current?.max ?? 0, item.estimated_max_grafts),
+        lastDate,
+      });
+    }
+    return map;
+  }, [appointments]);
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return patients;
-    return patients.filter((patient) =>
-      [patient.full_name, patient.phone, patient.email ?? "", patient.norwood_stage]
+    return patients.filter((patient) => {
+      if (stageFilter && patient.norwood_stage !== stageFilter) return false;
+      if (!q) return true;
+      return [patient.full_name, patient.phone, patient.email ?? "", patient.norwood_stage]
         .join(" ")
         .toLowerCase()
-        .includes(q),
-    );
-  }, [patients, query]);
+        .includes(q);
+    });
+  }, [patients, query, stageFilter]);
 
   // Scroll to the form when it opens for editing.
   useEffect(() => {
@@ -197,6 +223,24 @@ export function PatientsTab({ d, patients, reload, focusPatientId = null }: Prop
             onChange={(event) => setQuery(event.target.value)}
           />
         </div>
+        <FormField label={t.filterNorwood} htmlFor="pt-filter-norwood" className="w-full sm:w-48">
+          <select
+            id="pt-filter-norwood"
+            className="field"
+            value={stageFilter}
+            onChange={(event) => setStageFilter(event.target.value)}
+          >
+            <option value="">{c.all}</option>
+            {NORWOOD_STAGES.map((stage) => (
+              <option key={stage} value={stage}>
+                {stage}
+              </option>
+            ))}
+          </select>
+        </FormField>
+        <span className="font-en pb-3 text-xs text-muted">
+          {formatNumber(filtered.length)} / {formatNumber(patients.length)}
+        </span>
         <button type="button" className="btn btn-primary ms-auto" onClick={openCreate}>
           <Plus size={15} strokeWidth={1.6} />
           {t.addTitle}
@@ -328,17 +372,30 @@ export function PatientsTab({ d, patients, reload, focusPatientId = null }: Prop
         </form>
       ) : null}
 
+      {patients.length === 0 ? (
+        <EmptyState
+          title={d.admin.diagnostics.noneTitle}
+          body={d.admin.diagnostics.noneBody}
+          action={
+            <button type="button" className="btn btn-primary" onClick={openCreate}>
+              <Plus size={15} strokeWidth={1.6} />
+              {t.addTitle}
+            </button>
+          }
+        />
+      ) : (
       <div>
         <p className="mb-3 text-xs text-muted">
           {formatNumber(filtered.length)} {t.countLabel}
         </p>
-        <TableWrap minWidth="min-w-[980px]">
+        <TableWrap minWidth="min-w-[1080px]">
           <thead>
             <tr>
               <Th>{t.table.name}</Th>
               <Th>{t.table.phone}</Th>
               <Th>{t.table.age}</Th>
               <Th>{t.table.norwood}</Th>
+              <Th>{t.graftsPlanned}</Th>
               <Th>{t.table.donor}</Th>
               <Th>{t.table.allergies}</Th>
               <Th className="text-end">{t.table.actions}</Th>
@@ -346,7 +403,7 @@ export function PatientsTab({ d, patients, reload, focusPatientId = null }: Prop
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <EmptyRow colSpan={7} text={c.empty} />
+              <EmptyRow colSpan={8} text={c.empty} />
             ) : (
               filtered.map((patient) => (
                 <tr key={patient.id} className="transition-colors hover:bg-wash">
@@ -374,7 +431,33 @@ export function PatientsTab({ d, patients, reload, focusPatientId = null }: Prop
                   <Td>
                     <span className="chip chip-dot border-ink">{patient.norwood_stage}</span>
                   </Td>
-                  <Td>{patient.donor_density ?? "—"}</Td>
+                  <Td>
+                    {(() => {
+                      const plan = plans.get(patient.id);
+                      if (!plan || (plan.min === 0 && plan.max === 0)) {
+                        return <span className="text-muted">{d.admin.common.shed}</span>;
+                      }
+                      return (
+                        <span className="block">
+                          <span className="font-en whitespace-nowrap">
+                            {formatNumber(plan.min)} – {formatNumber(plan.max)}
+                          </span>
+                          {plan.lastDate ? (
+                            <span className="mt-1 block whitespace-nowrap text-xs text-muted">
+                              {t.lastVisit} · {formatDate(plan.lastDate, lang)}
+                            </span>
+                          ) : null}
+                        </span>
+                      );
+                    })()}
+                  </Td>
+                  <Td>
+                    {patient.donor_density ? (
+                      <span className="text-xs leading-5">{patient.donor_density}</span>
+                    ) : (
+                      <span className="text-muted">{d.admin.common.shed}</span>
+                    )}
+                  </Td>
                   <Td>{patient.allergies ?? "—"}</Td>
                   <Td>
                     <div className="flex justify-end">
@@ -393,6 +476,7 @@ export function PatientsTab({ d, patients, reload, focusPatientId = null }: Prop
           </tbody>
         </TableWrap>
       </div>
+      )}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LoaderCircle, Plus, X } from "lucide-react";
 import {
   EmptyRow,
+  EmptyState,
   FormField,
   Notice,
   TableWrap,
@@ -350,6 +351,18 @@ export function PackagesTab({ d, packages, reload }: Props) {
         </form>
       ) : null}
 
+      {packages.length === 0 ? (
+        <EmptyState
+          title={d.admin.diagnostics.noneTitle}
+          body={d.admin.diagnostics.noneBody}
+          action={
+            <button type="button" className="btn btn-primary" onClick={openCreate}>
+              <Plus size={15} strokeWidth={1.6} />
+              {t.addTitle}
+            </button>
+          }
+        />
+      ) : (
       <div>
         <TableWrap minWidth="min-w-[960px]">
           <thead>
@@ -424,6 +437,7 @@ export function PackagesTab({ d, packages, reload }: Props) {
           </tbody>
         </TableWrap>
       </div>
+      )}
     </div>
   );
 }

@@ -100,6 +100,25 @@ export function Td({ children, className = "" }: { children: ReactNode; classNam
   return <td className={`border-b border-line px-4 py-3.5 align-top ${className}`}>{children}</td>;
 }
 
+export function EmptyState({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-3 border border-line bg-surface px-5 py-10 sm:items-center sm:px-8 sm:py-14 sm:text-center">
+      <span aria-hidden className="block h-1.5 w-1.5 bg-ink" />
+      <h3 className="text-base font-medium">{title}</h3>
+      <p className="max-w-md text-sm leading-6 text-muted">{body}</p>
+      {action ? <div className="mt-2">{action}</div> : null}
+    </div>
+  );
+}
+
 export function EmptyRow({ colSpan, text }: { colSpan: number; text: string }) {
   return (
     <tr>

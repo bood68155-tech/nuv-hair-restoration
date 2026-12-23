@@ -5,11 +5,13 @@ import Link from "next/link";
 import { LoaderCircle, RefreshCw } from "lucide-react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { AppointmentsTab } from "@/components/admin/AppointmentsTab";
+import { DiagnosticsPanel, type SourceFailure } from "@/components/admin/DiagnosticsPanel";
 import { DoctorsTab } from "@/components/admin/DoctorsTab";
 import { DocumentsTab } from "@/components/admin/DocumentsTab";
 import { PackagesTab } from "@/components/admin/PackagesTab";
 import { PatientsTab } from "@/components/admin/PatientsTab";
-import { Notice } from "@/components/admin/ui";
+import { Notice, readError, type NoticeState } from "@/components/admin/ui";
+import type { DatabaseHealth } from "@/lib/dbHealth";
 import { formatNumber } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import type {
@@ -40,21 +42,85 @@ const EMPTY_DATA: AdminData = {
   packages: [],
 };
 
+const SOURCES = ["appointments", "patients", "doctors", "documents", "packages"] as const;
+type SourceKey = (typeof SOURCES)[number];
+
+class SourceError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly code?: string,
+  ) {
+    super(message);
+    this.name = "SourceError";
+  }
+}
+
 async function fetchJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { cache: "no-store" });
-  if (!res.ok) throw new Error(`Request failed: ${url}`);
+  if (!res.ok) {
+    let message = `Request failed (${res.status}).`;
+    let code: string | undefined;
+    try {
+      const body = (await res.json()) as { error?: string; code?: string };
+      if (body?.error) message = body.error;
+      if (body?.code) code = body.code;
+    } catch {
+      // keep the status-based message
+    }
+    throw new SourceError(res.status, message, code);
+  }
   return (await res.json()) as T;
 }
 
-async function fetchAllData(): Promise<AdminData> {
-  const [appointments, patients, doctors, documents, packages] = await Promise.all([
-    fetchJson<AppointmentRow[]>("/api/appointments?limit=500"),
-    fetchJson<Patient[]>("/api/patients?limit=500"),
-    fetchJson<Doctor[]>("/api/doctors?includeInactive=true"),
-    fetchJson<ConsentDocumentRow[]>("/api/consents?limit=500"),
-    fetchJson<HairPackage[]>("/api/packages?includeInactive=true"),
+async function fetchHealth(): Promise<DatabaseHealth | null> {
+  try {
+    const res = await fetch("/api/health", { cache: "no-store" });
+    return (await res.json()) as DatabaseHealth;
+  } catch {
+    return null;
+  }
+}
+
+interface LoadResult {
+  data: AdminData;
+  failures: Record<string, SourceFailure>;
+  health: DatabaseHealth | null;
+}
+
+/** Load every clinic source independently so one failure never blanks the rest. */
+async function loadAllSources(): Promise<LoadResult> {
+  const requests = {
+    appointments: fetchJson<AppointmentRow[]>("/api/appointments?limit=500"),
+    patients: fetchJson<Patient[]>("/api/patients?limit=500"),
+    doctors: fetchJson<Doctor[]>("/api/doctors?includeInactive=true"),
+    documents: fetchJson<ConsentDocumentRow[]>("/api/consents?limit=500"),
+    packages: fetchJson<HairPackage[]>("/api/packages?includeInactive=true"),
+  } as const;
+
+  const [health, settled] = await Promise.all([
+    fetchHealth(),
+    Promise.allSettled(SOURCES.map((key) => requests[key])),
   ]);
-  return { appointments, patients, doctors, documents, packages };
+
+  const data: AdminData = { ...EMPTY_DATA };
+  const failures: Record<string, SourceFailure> = {};
+
+  SOURCES.forEach((key, index) => {
+    const result = settled[index] as PromiseSettledResult<unknown>;
+    if (result.status === "fulfilled") {
+      (data as unknown as Record<string, unknown>)[key] = result.value;
+      return;
+    }
+    const reason = result.reason as SourceError | Error;
+    failures[key] = {
+      status: reason instanceof SourceError ? reason.status : 0,
+      message: reason?.message ?? "Request failed.",
+      code: reason instanceof SourceError ? reason.code : undefined,
+    };
+  });
+
+  return { data, failures, health };
 }
 
 export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; today: string }) {
@@ -62,19 +128,22 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
 
   const [tab, setTab] = useState<TabKey>("appointments");
   const [data, setData] = useState<AdminData>(EMPTY_DATA);
+  const [health, setHealth] = useState<DatabaseHealth | null>(null);
+  const [failures, setFailures] = useState<Record<string, SourceFailure>>({});
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState(false);
   const [focusPatient, setFocusPatient] = useState<string | null>(null);
+  const [seeding, setSeeding] = useState(false);
+  const [diagNotice, setDiagNotice] = useState<NoticeState>(null);
 
   /** Manual refresh (button + after every create/update/delete in the tabs). */
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      setData(await fetchAllData());
-      setLoadError(false);
-    } catch {
-      setLoadError(true);
+      const result = await loadAllSources();
+      setData(result.data);
+      setFailures(result.failures);
+      setHealth(result.health);
     } finally {
       setLoading(false);
       setLoaded(true);
@@ -84,14 +153,15 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
   // Initial load. State is updated only after the promise settles.
   useEffect(() => {
     let cancelled = false;
-    fetchAllData()
+    loadAllSources()
       .then((result) => {
         if (cancelled) return;
-        setData(result);
-        setLoadError(false);
+        setData(result.data);
+        setFailures(result.failures);
+        setHealth(result.health);
       })
       .catch(() => {
-        if (!cancelled) setLoadError(true);
+        if (!cancelled) setFailures({ health: { status: 0, message: "Network error." } });
       })
       .finally(() => {
         if (!cancelled) {
@@ -104,6 +174,38 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
     };
   }, []);
 
+  async function seedDemoData() {
+    if (!window.confirm(a.diagnostics.seedConfirm)) return;
+    setSeeding(true);
+    setDiagNotice(null);
+    try {
+      const res = await fetch("/api/admin/seed", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ confirm: "SEED" }),
+      });
+      if (res.ok) {
+        setDiagNotice({ tone: "success", text: a.diagnostics.seedOk });
+        await loadAll();
+      } else if (res.status === 409) {
+        setDiagNotice({ tone: "error", text: a.diagnostics.seedNotEmpty });
+      } else {
+        setDiagNotice({ tone: "error", text: await readError(res, a.diagnostics.seedFailed) });
+      }
+    } catch {
+      setDiagNotice({ tone: "error", text: a.diagnostics.seedFailed });
+    } finally {
+      setSeeding(false);
+    }
+  }
+
+  // Wait for the first load so the panel never flashes while data is in flight.
+  const showDiagnostics =
+    loaded && (!health || health.status !== "ok" || Object.keys(failures).length > 0);
+
+  // With no database connection a "0" would look like real zero activity.
+  const dataKnown = health?.status === "ok" || health?.status === "empty";
+
   const kpis = useMemo(() => {
     const pending = data.appointments.filter((item) => item.status === "pending").length;
     const confirmed = data.appointments.filter((item) => item.status === "confirmed").length;
@@ -111,13 +213,14 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
       .filter((item) => item.status !== "cancelled")
       .reduce((sum, item) => sum + (item.estimated_max_grafts || 0), 0);
     const activeDoctors = data.doctors.filter((doc) => doc.is_active).length;
+    const show = (value: number) => (dataKnown ? formatNumber(value) : "—");
     return [
-      { key: "pending", label: a.kpis.pending, value: formatNumber(pending) },
-      { key: "confirmed", label: a.kpis.confirmed, value: formatNumber(confirmed) },
-      { key: "grafts", label: a.kpis.grafts, value: formatNumber(grafts) },
-      { key: "doctors", label: a.kpis.doctors, value: formatNumber(activeDoctors) },
+      { key: "pending", label: a.kpis.pending, value: show(pending) },
+      { key: "confirmed", label: a.kpis.confirmed, value: show(confirmed) },
+      { key: "grafts", label: a.kpis.grafts, value: show(grafts) },
+      { key: "doctors", label: a.kpis.doctors, value: show(activeDoctors) },
     ];
-  }, [data, a.kpis]);
+  }, [data, a.kpis, dataKnown]);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -168,11 +271,27 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
           ))}
         </dl>
 
+        {showDiagnostics ? (
+          <div className="mt-8">
+            <DiagnosticsPanel
+              d={d}
+              lang={lang}
+              health={health}
+              checking={loading}
+              failures={failures}
+              onRefresh={() => void loadAll()}
+              onSeed={() => void seedDemoData()}
+              seeding={seeding}
+              notice={diagNotice}
+            />
+          </div>
+        ) : null}
+
         {/* Tabs */}
         <div
           role="tablist"
           aria-label={a.title}
-          className="mt-10 flex flex-wrap gap-x-1 border-b border-line sm:flex-nowrap sm:overflow-x-auto"
+          className="mt-10 flex flex-nowrap gap-x-1 overflow-x-auto border-b border-line"
         >
           {TAB_KEYS.map((key) => {
             const active = tab === key;
@@ -204,18 +323,12 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
                     active ? "bg-ink text-canvas" : "bg-wash text-muted"
                   }`}
                 >
-                  {counts[key]}
+                  {dataKnown ? counts[key] : "—"}
                 </span>
               </button>
             );
           })}
         </div>
-
-        {loadError ? (
-          <div className="mt-6">
-            <Notice notice={{ tone: "error", text: a.loadError }} />
-          </div>
-        ) : null}
 
         <div className="mt-8" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
           {!loaded ? (
@@ -238,12 +351,21 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
                 setFocusPatient(patientId);
                 setTab("patients");
               }}
+              emptyAction={
+                health && (health.status === "empty" || health.status === "schema_missing") ? (
+                  <button type="button" className="btn btn-primary" onClick={() => void seedDemoData()} disabled={seeding}>
+                    {seeding ? <LoaderCircle size={15} className="animate-spin" /> : null}
+                    {a.diagnostics.seedButton}
+                  </button>
+                ) : null
+              }
             />
           ) : tab === "patients" ? (
             <PatientsTab
               d={d}
               lang={lang}
               patients={data.patients}
+              appointments={data.appointments}
               reload={loadAll}
               focusPatientId={focusPatient}
             />

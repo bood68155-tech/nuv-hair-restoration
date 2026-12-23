@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { ZodError, type ZodType } from "zod";
 import { DatabaseNotConfiguredError } from "@/lib/db";
+import { classifyDatabaseError, isDatabaseError } from "@/lib/dbHealth";
 
 /** Error type that route handlers can throw to produce a controlled JSON response. */
 export class ApiException extends Error {
@@ -73,7 +74,10 @@ export function handleRouteError(error: unknown): NextResponse {
   }
 
   if (error instanceof DatabaseNotConfiguredError) {
-    return fail("The clinic database is not configured yet.", 503);
+    return fail("The clinic database is not configured yet. Set DATABASE_URL in the deployment environment.", 503, {
+      code: "DB_NOT_CONFIGURED",
+      hint: "Open /api/health for the exact missing environment variable and setup steps.",
+    });
   }
 
   const pg = error as PgError;
@@ -103,6 +107,17 @@ export function handleRouteError(error: unknown): NextResponse {
       });
     default:
       break;
+  }
+
+  // Connection, auth and missing-schema failures get a precise code so the
+  // admin UI can explain the real cause and the next step.
+  if (isDatabaseError(error)) {
+    const classified = classifyDatabaseError(error);
+    console.error("[api] Database error:", classified.code, error);
+    return fail(classified.message, 503, {
+      code: classified.code,
+      hint: "Open /api/health for a staged diagnosis and setup steps.",
+    });
   }
 
   console.error("[api] Unhandled error:", error);

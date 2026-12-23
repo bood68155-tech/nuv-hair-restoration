@@ -111,6 +111,40 @@ try {
   const openAppts = await call("/api/appointments");
   check("GET /api/appointments without a session → 200", openAppts.res.status === 200, openAppts.res.status);
 
+  /* ------------------------------ Diagnostics ------------------------------ */
+  const health = await call("/api/health");
+  check(
+    "GET /api/health → staged report (ok/empty)",
+    (health.res.status === 200 && ["ok", "empty"].includes(health.body?.status)) ||
+      (health.res.status === 503 && ["not_configured", "unreachable", "schema_missing"].includes(health.body?.status)),
+    `${health.res.status} ${health.body?.code}`,
+  );
+  check(
+    "Health: four stages in order",
+    Array.isArray(health.body?.stages) &&
+      health.body.stages.length === 4 &&
+      health.body.stages.map((stage) => stage.key).join(",") === "env,connect,schema,data",
+    JSON.stringify(health.body?.stages),
+  );
+  check(
+    "Health: names the env var and five tables",
+    typeof health.body?.envVar === "string" && health.body.envVar.length > 0 && health.body?.tables?.length === 5,
+    JSON.stringify({ envVar: health.body?.envVar, tables: health.body?.tables?.length }),
+  );
+  check(
+    "Health: never exposes the connection string",
+    !health.text.includes("postgresql://") && !health.text.includes("sslmode") && !health.text.includes("password@"),
+  );
+
+  const seedNoConfirm = await post("/api/admin/seed", {});
+  check("POST /api/admin/seed without confirm → 400", seedNoConfirm.res.status === 400 && seedNoConfirm.body?.code === "SEED_NOT_CONFIRMED", seedNoConfirm.res.status);
+  const seedTwice = await post("/api/admin/seed", { confirm: "SEED" });
+  check(
+    "POST /api/admin/seed is guarded when rows exist → 409",
+    seedTwice.res.status === 409 && seedTwice.body?.code === "SEED_NOT_EMPTY",
+    `${seedTwice.res.status} ${seedTwice.body?.code}`,
+  );
+
   /* ------------------------------ Lists ------------------------------ */
   const pkgs = await call("/api/packages");
   check("GET /api/packages → 3 active", pkgs.res.status === 200 && Array.isArray(pkgs.body) && pkgs.body.length === 3, JSON.stringify(pkgs.body)?.slice(0, 120));

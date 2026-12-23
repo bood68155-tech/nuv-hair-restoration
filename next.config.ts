@@ -9,6 +9,11 @@ const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   turbopack: { root: projectRoot },
+  // The guarded demo-data route reads the checked-in SQL files at runtime.
+  // Include them in that route's serverless bundle.
+  outputFileTracingIncludes: {
+    "/api/admin/seed": ["./db/schema.sql", "./db/seed.sql"],
+  },
 };
 
 export default nextConfig;

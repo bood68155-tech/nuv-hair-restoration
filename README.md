@@ -55,9 +55,71 @@ CREATE UNIQUE INDEX uniq_doctor_active_slot
 calendar and monthly CSV export always contain current examples.
 
 The database layer (`lib/db.ts`) uses `@neondatabase/serverless` with a lazy
-singleton and short retries for transient network errors. If `DATABASE_URL` is
-missing, API routes return a clean `503` and the landing page falls back to mock
-packages.
+singleton and short retries for transient network errors. It reads the first
+set variable from this list, so a Vercel integration is never reported as
+"not configured":
+
+```
+DATABASE_URL → POSTGRES_URL → NEON_DATABASE_URL → POSTGRES_PRISMA_URL → POSTGRES_URL_NON_POOLING
+```
+
+If no URL is set, API routes return a `503` with `code: "DB_NOT_CONFIGURED"` and
+the landing page falls back to demo packages.
+
+### Connection checks (start here when /admin shows an error)
+
+`GET /api/health` runs four checks in order and never prints the password:
+
+1. **env** — which environment variable supplied the URL (or that none is set).
+2. **connect** — a `SELECT` with an 8s timeout and the response time.
+3. **schema** — which of the five clinic tables exist.
+4. **data** — row counts per table, and whether the database is empty.
+
+It returns one of these codes, plus the masked host and database name:
+
+| Code | Meaning | Fix |
+| --- | --- | --- |
+| `DB_OK` | Connected, rows present | None |
+| `DB_EMPTY` | Connected, all tables empty | Seed demo data or add the first patient |
+| `DB_NOT_CONFIGURED` | No URL in the environment | Set `DATABASE_URL` (local + Vercel) |
+| `DB_UNREACHABLE` | Host refused, timed out or DNS failed | Check the Neon project, host and `?sslmode=require` |
+| `DB_AUTH_FAILED` | Wrong password, role or database name | Reset the role password, paste the URL again |
+| `DB_SCHEMA_MISSING` | Tables do not exist | Run `npm run db:setup` |
+
+The admin workspace shows the same report in a panel above the tabs, with the
+numbered fix steps in the active language. When the database is empty it also
+shows a **Load demo data** button.
+
+### Demo data on Vercel
+
+`POST /api/admin/seed` with body `{"confirm":"SEED"}` applies `db/schema.sql`
+and `db/seed.sql` statement by statement. It refuses to run when the database
+already has rows (`409 SEED_NOT_EMPTY`), so it cannot overwrite clinic data.
+This route is the only one that needs the SQL files at runtime; `next.config.ts`
+adds them to that route's serverless bundle.
+
+### Vercel steps
+
+1. Create the Neon project, then copy the **pooled** connection string
+   (the host ends with `-pooler`) and keep `?sslmode=require`.
+2. In Vercel → Project → Settings → Environment Variables, add
+   `DATABASE_URL` with that value for **Production** and **Preview**.
+   A Neon/Vercel integration that injects `POSTGRES_URL` also works.
+3. Apply the schema and demo rows to that same database:
+
+   ```bash
+   DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require" npm run db:setup
+   DATABASE_URL="postgresql://...neon.tech/neondb?sslmode=require" npm run db:check
+   ```
+
+4. Redeploy so the new variable reaches the running build, then open
+   `https://<your-app>/api/health`. It must return `status: "ok"` (or
+   `"empty"`), not `503`.
+5. If step 4 returns `DB_SCHEMA_MISSING` or `DB_EMPTY`, open `/admin` and use
+   **Load demo data**.
+
+`npm run db:check` prints the same connection result and row counts from your
+machine. Both scripts read `.env.local` first and accept the same env aliases.
 
 ## API routes
 
@@ -71,16 +133,33 @@ packages.
 | `/api/consents` | `GET`, `POST` (create/update/sign) |
 | `/api/ai-booking` | `POST` — answers + non-binding draft recommendation |
 | `/api/export/appointments` | `GET` — monthly CSV (UTF-8 BOM) |
+| `/api/health` | `GET` — staged database diagnosis (no secrets) |
+| `/api/admin/seed` | `POST` — guarded demo data loader (empty database only) |
 
 All input is validated with Zod. Conflict responses return `409` with
 `code: "SLOT_CONFLICT"` and alternative slots. The AI endpoint never creates or
 confirms a booking; it checks the requested slot and returns a draft that needs
-clinic approval.
+clinic approval. Database failures return `503` with a `code` from the table
+above, so the UI can name the cause instead of showing a generic banner.
 
 ## Open clinic workspace
 
 The clinic workspace has **no password gate**. `/admin` opens the dashboard
-directly from the header menu, the footer link or a typed URL. Data routes
+directly from the header menu, the footer link or a typed URL. It keeps the five
+tabs (Appointments, Patients & Medical Records, Doctors & Credentials,
+Documents & Consent Forms, Packages & Pricing) and the EN/AR switch. Data loads
+per source, so one failing endpoint no longer blanks every tab.
+
+Hair-restoration tools in the workspace:
+
+- Appointments: search, status, doctor, Norwood stage and graft-count bucket
+  filters, Norwood and donor-density badges, one-click confirm, complete,
+  cancel and reopen, and a monthly CSV export.
+- Patients: Norwood filter, donor-area density, planned graft range and last
+  visit, plus the full medical file editor.
+- `DB_EMPTY` / `DB_SCHEMA_MISSING` show a guarded demo-data loader.
+
+Data routes
 (`/api/patients`, `/api/appointments`, `/api/consents`, `/api/doctors` writes,
 `/api/packages?includeInactive=true`, the CSV export) are open to match that
 behaviour. Public visitors can still book through `POST /api/bookings`, and new

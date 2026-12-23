@@ -4,6 +4,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { ExternalLink, FileText, LoaderCircle, Plus } from "lucide-react";
 import {
   EmptyRow,
+  EmptyState,
   FormField,
   Notice,
   TableWrap,
@@ -229,6 +230,9 @@ export function DocumentsTab({ d, lang, documents, patients, appointments, reloa
 
       <Notice notice={notice} />
 
+      {documents.length === 0 ? (
+        <EmptyState title={d.admin.diagnostics.noneTitle} body={d.admin.diagnostics.noneBody} />
+      ) : (
       <div>
         <p className="mb-3 text-xs text-muted">
           {formatNumber(documents.length)} {t.countLabel}
@@ -315,6 +319,7 @@ export function DocumentsTab({ d, lang, documents, patients, appointments, reloa
           </tbody>
         </TableWrap>
       </div>
+      )}
     </div>
   );
 }

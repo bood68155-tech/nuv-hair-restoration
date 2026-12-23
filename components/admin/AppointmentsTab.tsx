@@ -1,11 +1,12 @@
 "use client";
 
-import { Fragment, useMemo, useState, type FormEvent } from "react";
-import { ArrowUpRight, Check, ChevronDown, Download, FileText, LoaderCircle, Plus, Trash2, X } from "lucide-react";
+import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { ArrowUpRight, Check, ChevronDown, Download, FileText, LoaderCircle, Plus, Search, Trash2, X } from "lucide-react";
 import { Ltr } from "@/components/Ltr";
 import { DateInput } from "@/components/DateInput";
 import {
   EmptyRow,
+  EmptyState,
   FormField,
   Notice,
   TableWrap,
@@ -44,6 +45,19 @@ interface Props {
   reload: () => Promise<void>;
   /** Jump from an appointment straight into the patient's medical file. */
   onOpenPatient: (patientId: string) => void;
+  /** Optional demo-data button shown when there are no appointments at all. */
+  emptyAction?: ReactNode;
+}
+
+type GraftBucket = "" | "prp" | "small" | "medium" | "large" | "mega";
+
+/** Bucket an appointment by its upper graft estimate (0 – 0 is a PRP session). */
+function graftBucketOf(min: number, max: number): Exclude<GraftBucket, ""> {
+  if (min === 0 && max === 0) return "prp";
+  if (max <= 1000) return "small";
+  if (max <= 2000) return "medium";
+  if (max <= 3500) return "large";
+  return "mega";
 }
 
 const STATUS_STYLES: Record<AppointmentStatus, string> = {
@@ -90,12 +104,16 @@ export function AppointmentsTab({
   documents,
   reload,
   onOpenPatient,
+  emptyAction = null,
 }: Props) {
   const t = d.admin.appointments;
   const c = d.admin.common;
 
   const [statusFilter, setStatusFilter] = useState<"" | AppointmentStatus>("");
   const [doctorFilter, setDoctorFilter] = useState("");
+  const [norwoodFilter, setNorwoodFilter] = useState("");
+  const [graftFilter, setGraftFilter] = useState<GraftBucket>("");
+  const [query, setQuery] = useState("");
   const [exportMonth, setExportMonth] = useState(() => monthKey());
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState<CreateForm>(EMPTY_FORM);
@@ -113,14 +131,35 @@ export function AppointmentsTab({
     return counts;
   }, [documents]);
 
-  const filtered = useMemo(
-    () =>
-      appointments.filter(
-        (item) =>
-          (!statusFilter || item.status === statusFilter) && (!doctorFilter || item.doctor_id === doctorFilter),
-      ),
-    [appointments, statusFilter, doctorFilter],
-  );
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLowerCase();
+    return appointments.filter((item) => {
+      if (statusFilter && item.status !== statusFilter) return false;
+      if (doctorFilter && item.doctor_id !== doctorFilter) return false;
+      if (norwoodFilter && item.patient_norwood_stage !== norwoodFilter) return false;
+      if (
+        graftFilter &&
+        graftBucketOf(item.estimated_min_grafts, item.estimated_max_grafts) !== graftFilter
+      ) {
+        return false;
+      }
+      if (needle) {
+        const haystack = `${item.patient_name} ${item.patient_phone} ${item.doctor_name} ${item.package_name}`.toLowerCase();
+        if (!haystack.includes(needle)) return false;
+      }
+      return true;
+    });
+  }, [appointments, statusFilter, doctorFilter, norwoodFilter, graftFilter, query]);
+
+  const hasFilters = Boolean(statusFilter || doctorFilter || norwoodFilter || graftFilter || query.trim());
+
+  function clearFilters() {
+    setStatusFilter("");
+    setDoctorFilter("");
+    setNorwoodFilter("");
+    setGraftFilter("");
+    setQuery("");
+  }
 
   const selectedPackage = packages.find((pkg) => pkg.id === form.packageId) ?? null;
   const isPrpForm = selectedPackage?.technique === "PRP Boost";
@@ -257,74 +296,146 @@ export function AppointmentsTab({
 
   return (
     <div className="space-y-6">
-      {/* Toolbar: filters + CSV export + new booking */}
-      <div className="flex flex-wrap items-end gap-4 border border-line bg-surface p-4 sm:p-5">
-        <FormField label={t.filterStatus} htmlFor="ap-filter-status" className="w-full sm:w-44">
-          <select
-            id="ap-filter-status"
-            className="field"
-            value={statusFilter}
-            onChange={(event) => setStatusFilter(event.target.value as "" | AppointmentStatus)}
+      {/* Toolbar: search, filters, CSV export and new booking */}
+      <div className="border border-line bg-surface p-4 sm:p-5">
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <label htmlFor="ap-search" className="block text-sm font-medium">
+              {c.search}
+            </label>
+            <div className="relative mt-2">
+              <Search
+                size={15}
+                strokeWidth={1.6}
+                className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
+              />
+              <input
+                id="ap-search"
+                className="field ps-9"
+                placeholder={t.searchPlaceholder}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+              />
+            </div>
+          </div>
+
+          <FormField label={t.filterStatus} htmlFor="ap-filter-status">
+            <select
+              id="ap-filter-status"
+              className="field"
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value as "" | AppointmentStatus)}
+            >
+              <option value="">{c.all}</option>
+              {APPOINTMENT_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {d.admin.statuses[status]}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField label={t.filterNorwood} htmlFor="ap-filter-norwood">
+            <select
+              id="ap-filter-norwood"
+              className="field"
+              value={norwoodFilter}
+              onChange={(event) => setNorwoodFilter(event.target.value)}
+            >
+              <option value="">{c.all}</option>
+              {["NW1", "NW2", "NW3", "NW4", "NW5", "NW6", "NW7"].map((stage) => (
+                <option key={stage} value={stage}>
+                  {stage}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField label={t.filterGrafts} htmlFor="ap-filter-grafts">
+            <select
+              id="ap-filter-grafts"
+              className="field"
+              value={graftFilter}
+              onChange={(event) => setGraftFilter(event.target.value as GraftBucket)}
+            >
+              <option value="">{t.graftBuckets.all}</option>
+              <option value="prp">{t.graftBuckets.prp}</option>
+              <option value="small">{t.graftBuckets.small}</option>
+              <option value="medium">{t.graftBuckets.medium}</option>
+              <option value="large">{t.graftBuckets.large}</option>
+              <option value="mega">{t.graftBuckets.mega}</option>
+            </select>
+          </FormField>
+
+          <FormField label={t.filterDoctor} htmlFor="ap-filter-doctor">
+            <select
+              id="ap-filter-doctor"
+              className="field"
+              value={doctorFilter}
+              onChange={(event) => setDoctorFilter(event.target.value)}
+            >
+              <option value="">{c.all}</option>
+              {doctors.map((doc) => (
+                <option key={doc.id} value={doc.id}>
+                  {doc.full_name}
+                </option>
+              ))}
+            </select>
+          </FormField>
+
+          <FormField label={t.filterMonth} htmlFor="ap-export-month">
+            <DateInput
+              id="ap-export-month"
+              type="month"
+              className="field"
+              value={exportMonth}
+              onChange={(event) => setExportMonth(event.target.value || monthKey())}
+            />
+          </FormField>
+
+          <div className="flex items-end">
+            <button
+              type="button"
+              className="btn btn-outline w-full"
+              onClick={() => void exportCsv()}
+              disabled={exporting}
+            >
+              {exporting ? (
+                <LoaderCircle size={15} className="animate-spin" />
+              ) : (
+                <Download size={15} strokeWidth={1.6} />
+              )}
+              {exporting ? t.exporting : t.exportCsv}
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
+          {hasFilters ? (
+            <button type="button" className="btn btn-ghost btn-sm text-muted hover:text-ink" onClick={clearFilters}>
+              <X size={13} strokeWidth={1.6} />
+              {t.clearFilters}
+            </button>
+          ) : null}
+          <span className="font-en text-xs text-muted">
+            {formatNumber(filtered.length)} / {formatNumber(appointments.length)}
+          </span>
+          <button
+            type="button"
+            className="btn btn-primary ms-auto"
+            onClick={() => {
+              setShowForm((value) => !value);
+              setNotice(null);
+            }}
+            aria-expanded={showForm}
           >
-            <option value="">{c.all}</option>
-            {APPOINTMENT_STATUSES.map((status) => (
-              <option key={status} value={status}>
-                {d.admin.statuses[status]}
-              </option>
-            ))}
-          </select>
-        </FormField>
-
-        <FormField label={t.filterDoctor} htmlFor="ap-filter-doctor" className="w-full sm:w-60">
-          <select
-            id="ap-filter-doctor"
-            className="field"
-            value={doctorFilter}
-            onChange={(event) => setDoctorFilter(event.target.value)}
-          >
-            <option value="">{c.all}</option>
-            {doctors.map((doc) => (
-              <option key={doc.id} value={doc.id}>
-                {doc.full_name}
-              </option>
-            ))}
-          </select>
-        </FormField>
-
-        <FormField label={t.filterMonth} htmlFor="ap-export-month" className="w-full sm:w-44">
-          <DateInput
-            id="ap-export-month"
-            type="month"
-            className="field"
-            value={exportMonth}
-            onChange={(event) => setExportMonth(event.target.value || monthKey())}
-          />
-        </FormField>
-
-        <button type="button" className="btn btn-outline" onClick={() => void exportCsv()} disabled={exporting}>
-          {exporting ? (
-            <LoaderCircle size={15} className="animate-spin" />
-          ) : (
-            <Download size={15} strokeWidth={1.6} />
-          )}
-          {exporting ? t.exporting : t.exportCsv}
-        </button>
-
-        <button
-          type="button"
-          className="btn btn-primary ms-auto"
-          onClick={() => {
-            setShowForm((value) => !value);
-            setNotice(null);
-          }}
-          aria-expanded={showForm}
-        >
-          {showForm ? <X size={15} strokeWidth={1.6} /> : <Plus size={15} strokeWidth={1.6} />}
-          {showForm ? t.hideForm : t.newBooking}
-        </button>
+            {showForm ? <X size={15} strokeWidth={1.6} /> : <Plus size={15} strokeWidth={1.6} />}
+            {showForm ? t.hideForm : t.newBooking}
+          </button>
+        </div>
       </div>
 
-      {patients.length === 0 ? (
+      {patients.length === 0 && appointments.length > 0 ? (
         <p className="text-xs text-muted">{t.noPatientsHint}</p>
       ) : null}
 
@@ -502,6 +613,9 @@ export function AppointmentsTab({
         </form>
       ) : null}
 
+      {appointments.length === 0 ? (
+        <EmptyState title={d.admin.diagnostics.noneTitle} body={d.admin.diagnostics.noneBody} action={emptyAction} />
+      ) : (
       <div>
         <p className="mb-3 text-xs text-muted">
           {formatNumber(filtered.length)} {t.countLabel}
@@ -522,7 +636,7 @@ export function AppointmentsTab({
           </thead>
           <tbody>
             {filtered.length === 0 ? (
-              <EmptyRow colSpan={9} text={t.empty} />
+              <EmptyRow colSpan={9} text={hasFilters ? t.noResults : t.empty} />
             ) : (
               filtered.map((item) => {
                 const busy = busyId === item.id;
@@ -538,7 +652,10 @@ export function AppointmentsTab({
                       <span className="font-en mt-0.5 block text-xs text-muted" dir="ltr">
                         {item.patient_phone}
                       </span>
-                      <span className="label-en mt-1 block text-muted">{item.patient_norwood_stage}</span>
+                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
+                        <span className="chip chip-dot border-ink">{item.patient_norwood_stage}</span>
+                        {patient?.donor_density ? <span className="chip">{patient.donor_density}</span> : null}
+                      </span>
                       <button
                         type="button"
                         onClick={() => setOpenFileId(fileOpen ? null : item.id)}
@@ -690,6 +807,7 @@ export function AppointmentsTab({
           </tbody>
         </TableWrap>
       </div>
+      )}
     </div>
   );
 }
