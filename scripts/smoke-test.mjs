@@ -21,12 +21,8 @@ function check(name, cond, info = "") {
   }
 }
 
-/** Admin session cookie, captured after a successful login. */
-let authCookie = "";
-
 async function call(path, init) {
   const headers = new Headers(init?.headers);
-  if (authCookie) headers.set("Cookie", authCookie);
   const res = await fetch(BASE + path, { ...init, headers });
   const text = await res.text();
   let body = null;
@@ -69,73 +65,51 @@ try {
   /* ------------------------------ Pages ------------------------------ */
   const home = await call("/");
   check("GET / → 200", home.res.status === 200, home.res.status);
-  check("Home (ar): RTL + Arabic brand", home.text.includes('dir="rtl"') && home.text.includes("NUV لزراعة الشعر والترميم"));
-  check("Home (ar): sections present", ["about", "techniques", "calculator", "scene", "results", "book"].every((id) => home.text.includes(`id="${id}"`)));
+  check(
+    "Home default (no cookie): LTR + English hero",
+    home.text.includes('lang="en"') && home.text.includes('dir="ltr"') && home.text.includes("Hairline engineering"),
+  );
+  const homeAr = await call("/", { headers: { Cookie: "nuv_lang=ar" } });
+  check(
+    "Home (ar cookie): RTL + Arabic brand",
+    homeAr.text.includes('dir="rtl"') && homeAr.text.includes("NUV لزراعة الشعر والترميم"),
+  );
+  check("Home: both EN and ع switch options", home.text.includes(">EN<") && home.text.includes(">ع<"));
+  check("Home: sections present", ["about", "techniques", "calculator", "scene", "results", "book"].every((id) => home.text.includes(`id="${id}"`)));
   check("Home: 3D scene slot mount point", home.text.includes('id="hair-clinic-scene-slot"') && home.text.includes("data-ready-for"));
   check("Home: package data from DB", home.text.includes("DHI Sapphire") && home.text.includes("FUE Micro") && home.text.includes("PRP Boost"));
   check("Home: no hero image generation error", home.text.includes("/images/hero-portrait.png") || home.text.includes("hero-portrait"));
-
-  const homeEn = await call("/", { headers: { Cookie: "nuv_lang=en" } });
-  check("GET / (en cookie) → LTR + English hero", homeEn.text.includes('dir="ltr"') && homeEn.text.includes("Hairline engineering"));
   const img = await fetch(`${BASE}/images/hero-portrait.png`);
   check("GET /images/hero-portrait.png → 200 image", img.status === 200 && (img.headers.get("content-type") ?? "").startsWith("image/"));
 
-  const adminAnon = await call("/admin", { redirect: "manual" });
-  check(
-    "GET /admin without session → redirect to /admin/login",
-    adminAnon.res.status >= 300 && adminAnon.res.status < 400 && (adminAnon.res.headers.get("location") ?? "").includes("/admin/login"),
-    `${adminAnon.res.status} ${adminAnon.res.headers.get("location")}`,
-  );
-  const loginPage = await call("/admin/login");
-  check("GET /admin/login → 200 sign-in form", loginPage.res.status === 200 && loginPage.text.includes("كلمة مرور العيادة"));
-  const loginPageEn = await call("/admin/login", { headers: { Cookie: "nuv_lang=en" } });
-  check(
-    "GET /admin/login (en cookie) → LTR English form",
-    loginPageEn.text.includes('lang="en"') && loginPageEn.text.includes('dir="ltr"') && loginPageEn.text.includes("Clinic password"),
-  );
-  check(
-    "Language switch: both options on / and /admin/login",
-    home.text.includes('aria-label="اللغة"') && home.text.includes(">EN<") && home.text.includes(">ع<") && loginPage.text.includes(">EN<"),
-  );
-
-  /* ------------------------------ Admin auth ------------------------------ */
-  const anonPatients = await call("/api/patients");
-  check("GET /api/patients without session → 401", anonPatients.res.status === 401, anonPatients.res.status);
-  const anonAppts = await call("/api/appointments");
-  check("GET /api/appointments without session → 401", anonAppts.res.status === 401);
-  const anonInactive = await call("/api/packages?includeInactive=true");
-  check("GET /api/packages?includeInactive without session → 401", anonInactive.res.status === 401);
-  const anonPkgs = await call("/api/packages");
-  check("GET /api/packages stays public", anonPkgs.res.status === 200 && Array.isArray(anonPkgs.body));
-  const anonBooking = await post("/api/appointments", {});
-  check("POST /api/appointments without session → 401", anonBooking.res.status === 401);
-
-  const badLogin = await post("/api/admin/login", { password: "definitely-wrong-password" });
-  check("POST /api/admin/login wrong password → 401", badLogin.res.status === 401, badLogin.res.status);
-  const login = await post("/api/admin/login", { password: process.env.ADMIN_PASSWORD ?? "" });
-  const setCookie = login.res.headers.get("set-cookie") ?? "";
-  authCookie = setCookie.split(";")[0] ?? "";
-  check(
-    "POST /api/admin/login → 200 + HttpOnly session cookie",
-    login.res.status === 200 && /^nuv_admin_session=/.test(authCookie) && /HttpOnly/i.test(setCookie),
-    `${login.res.status} ${setCookie.slice(0, 40)}`,
-  );
-  const forged = await fetch(`${BASE}/api/patients`, {
-    headers: { Cookie: "nuv_admin_session=9999999999.deadbeef" },
-  });
-  check("Forged session cookie → 401", forged.status === 401, forged.status);
-
+  /* ------------------------------ Admin entry (no password) ------------------------------ */
   const admin = await call("/admin");
-  check("GET /admin with session → 200", admin.res.status === 200, admin.res.status);
-  check("Admin (ar): title renders", admin.text.includes("إدارة العيادة") && admin.text.includes("استشارات جديدة"));
-  // Raw fetch: call() always sends the admin cookie alone.
-  const adminEnText = await (
-    await fetch(`${BASE}/admin`, { headers: { Cookie: `nuv_lang=en; ${authCookie}` } })
-  ).text();
+  check("GET /admin without a password → 200 workspace", admin.res.status === 200, admin.res.status);
   check(
-    "Admin (en cookie) → LTR English dashboard",
-    adminEnText.includes('dir="ltr"') && adminEnText.includes("Clinic management") && adminEnText.includes("New consultations"),
+    "Admin default (no cookie): LTR English dashboard",
+    admin.text.includes('lang="en"') && admin.text.includes('dir="ltr"') && admin.text.includes("Clinic management") && admin.text.includes("New consultations"),
   );
+  const adminArText = await (await fetch(`${BASE}/admin`, { headers: { Cookie: "nuv_lang=ar" } })).text();
+  check(
+    "Admin (ar cookie): RTL Arabic dashboard",
+    adminArText.includes('dir="rtl"') && adminArText.includes("إدارة العيادة") && adminArText.includes("استشارات جديدة"),
+  );
+  const loginRedirect = await call("/admin/login", { redirect: "manual" });
+  check(
+    "GET /admin/login → redirects to /admin",
+    loginRedirect.res.status >= 300 && loginRedirect.res.status < 400 && (loginRedirect.res.headers.get("location") ?? "").includes("/admin"),
+    `${loginRedirect.res.status} ${loginRedirect.res.headers.get("location")}`,
+  );
+
+  // Admin data APIs are open by design in this build (no session cookie needed).
+  const openPatients = await call("/api/patients");
+  check("GET /api/patients without a session → 200", openPatients.res.status === 200, openPatients.res.status);
+  const openInactive = await call("/api/packages?includeInactive=true");
+  check("GET /api/packages?includeInactive without a session → 200", openInactive.res.status === 200 && Array.isArray(openInactive.body));
+  const openPkgs = await call("/api/packages");
+  check("GET /api/packages stays public", openPkgs.res.status === 200 && Array.isArray(openPkgs.body));
+  const openAppts = await call("/api/appointments");
+  check("GET /api/appointments without a session → 200", openAppts.res.status === 200, openAppts.res.status);
 
   /* ------------------------------ Lists ------------------------------ */
   const pkgs = await call("/api/packages");
@@ -270,7 +244,7 @@ try {
   check("CSV: attachment filename", (csv.res.headers.get("content-disposition") ?? "").includes(`nuv-appointments-${testMonth}.csv`));
   check("CSV: header + test rows present", csv.text.includes("Reference,Date,Time,Patient,Phone") && csv.text.includes(PHONE_B) && !!apptB?.id && csv.text.includes(apptB.id));
   const csvBytes = new Uint8Array(
-    await (await fetch(`${BASE}/api/export/appointments?month=${testMonth}`, { headers: { Cookie: authCookie } })).arrayBuffer(),
+    await (await fetch(`${BASE}/api/export/appointments?month=${testMonth}`)).arrayBuffer(),
   );
   check("CSV: UTF-8 BOM bytes present", csvBytes[0] === 0xef && csvBytes[1] === 0xbb && csvBytes[2] === 0xbf);
   check("CSV: date column is YYYY-MM-DD", csv.text.includes(`${apptB?.appointment_date ?? "?"},09:00`) || csv.text.includes(`${testDate},09:00`), csv.text.split("\r\n")[1]);
@@ -294,13 +268,13 @@ try {
   if (consentId) created.consentIds.push(consentId);
 
   const printPage = await call(`/admin/documents/${consentId}`);
-  check("GET /admin/documents/[id] → 200 printable", printPage.res.status === 200 && printPage.text.includes("تعليمات ما قبل العملية") && printPage.text.includes("اختبار آلي أ") && printPage.text.includes("print-sheet"));
+  check("GET /admin/documents/[id] → 200 printable", printPage.res.status === 200 && printPage.text.includes("Pre-operative Instructions") && printPage.text.includes("اختبار آلي أ") && printPage.text.includes("print-sheet"));
   const sign = await post("/api/consents", { id: consentId, patient_id: patientId, appointment_id: null, doc_type: "pre_op_instructions", file_url: "/files/signed.pdf", signed_at: new Date().toISOString() });
   check("POST /api/consents (update) signs document", sign.res.status === 200 && !!sign.body?.signed_at && sign.body?.file_url === "/files/signed.pdf");
   const signedPage = await call(`/admin/documents/${consentId}`);
-  check("Signed document shows signature status", signedPage.text.includes("موقّعة"));
+  check("Signed document shows signature status", signedPage.text.includes("Signed"));
   const missing = await call("/admin/documents/00000000-0000-0000-0000-000000000000");
-  check("Unknown document → not-found view", missing.res.status === 200 && missing.text.includes("الوثيقة غير موجودة"));
+  check("Unknown document → not-found view", missing.res.status === 200 && missing.text.includes("Document not found"));
   const badConsent = await post("/api/consents", { patient_id: "00000000-0000-0000-0000-000000000000", doc_type: "consent_form" });
   check("POST consent with unknown patient → 409", badConsent.res.status === 409, badConsent.res.status);
 

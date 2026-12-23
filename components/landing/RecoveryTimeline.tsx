@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { Ltr } from "@/components/Ltr";
-import { SectionLabel } from "@/components/SectionLabel";
+import { SectionIntro } from "@/components/SectionIntro";
 import type { Dictionary, Lang } from "@/lib/i18n";
 
 /** Four documented recovery stages: Month 1, 3, 6 and 12. */
@@ -8,16 +8,11 @@ export function RecoveryTimeline({ d }: { d: Dictionary; lang: Lang }) {
   const t = d.timeline;
 
   return (
-    <section id="results" className="border-b border-line py-20 lg:py-28">
+    <section id="results" className="border-b border-line py-20 sm:py-24 lg:py-32">
       <div className="shell">
-        <SectionLabel index={t.index} label={t.eyebrow} accent={t.eyebrowAccent} />
+        <SectionIntro index={t.index} label={t.eyebrow} accent={t.eyebrowAccent} title={t.title} lead={t.lead} />
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-end" data-reveal>
-          <h2 className="display-lg lg:col-span-7">{t.title}</h2>
-          <p className="text-base leading-8 text-muted lg:col-span-5">{t.lead}</p>
-        </div>
-
-        <ol className="mt-14 grid border-t border-line md:grid-cols-2 xl:grid-cols-4">
+        <ol className="mt-14 grid border-t border-line md:grid-cols-2 lg:mt-20 xl:grid-cols-4">
           {t.stages.map((stage, index) => {
             const isLastInRow = index % 2 === 1;
             const mobileTop = index > 0;

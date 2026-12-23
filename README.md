@@ -3,21 +3,22 @@
 A bilingual (Arabic RTL / English LTR) hair transplant and restoration clinic platform.
 Built with Next.js App Router, TypeScript, Tailwind CSS v4 and Neon PostgreSQL.
 
-The visual language follows architectural editorial minimalism: warm stone canvas,
-crisp white surfaces, hairline borders, sharp 90-degree corners, generous whitespace
-and a strong display-type hierarchy.
+The visual language follows the Haven Constructions editorial reference: a white
+canvas, near-black hairline rules, a quiet regular-weight display scale, a single
+centred menu pill, and generous whitespace between full-width sections. Content is
+100% hair restoration — hairline engineering, DHI Sapphire, FUE Micro, PRP Boost,
+the Norwood graft calculator, the recovery timeline and the Phase 2 3D scalp slot.
 
 ## Quick start
 
 ```bash
 npm install
-cp .env.example .env.local   # then set DATABASE_URL, ADMIN_PASSWORD, ADMIN_SESSION_SECRET
+cp .env.example .env.local   # then set DATABASE_URL
 npm run db:setup             # apply db/schema.sql + db/seed.sql
 npm run dev                  # http://localhost:3000
 ```
 
-`.env.local` is git-ignored. Never commit the real connection string or the
-admin password.
+`.env.local` is git-ignored. Never commit the real connection string.
 
 ## Scripts
 
@@ -66,64 +67,38 @@ packages.
 | `/api/doctors` | `GET`, `POST` (create/update), `PATCH` |
 | `/api/patients` | `GET`, `POST` (create/update), `PATCH` |
 | `/api/bookings` | `POST` — public booking (creates a `pending` appointment) |
-| `/api/appointments` | `GET`, `POST`, `PATCH`, `DELETE` (admin session) |
+| `/api/appointments` | `GET`, `POST`, `PATCH`, `DELETE` |
 | `/api/consents` | `GET`, `POST` (create/update/sign) |
 | `/api/ai-booking` | `POST` — answers + non-binding draft recommendation |
-| `/api/export/appointments` | `GET` — monthly CSV (UTF-8 BOM, admin session) |
-| `/api/admin/login` | `GET` status, `POST` sign in, `DELETE` sign out |
+| `/api/export/appointments` | `GET` — monthly CSV (UTF-8 BOM) |
 
 All input is validated with Zod. Conflict responses return `409` with
 `code: "SLOT_CONFLICT"` and alternative slots. The AI endpoint never creates or
 confirms a booking; it checks the requested slot and returns a draft that needs
 clinic approval.
 
-## Public and clinic routes
+## Open clinic workspace
 
-| Public (no session) | Clinic only (admin session) |
-| --- | --- |
-| `GET /api/packages` (active packages) | `GET /api/packages?includeInactive=true` |
-| `POST /api/bookings` (booking form) | `POST/PATCH/DELETE /api/appointments` |
-| `POST /api/ai-booking` (consultation) | `GET /api/appointments` |
-| `GET /` and the landing page | `GET /api/doctors`, `POST`, `PATCH` |
-| `GET /admin/login` | `GET /api/patients`, `POST`, `PATCH` |
-| | `GET /api/consents`, `POST` |
-| | `GET /api/export/appointments` (CSV) |
-| | `/admin`, `/admin/documents/[id]` |
+The clinic workspace has **no password gate**. `/admin` opens the dashboard
+directly from the header menu, the footer link or a typed URL. Data routes
+(`/api/patients`, `/api/appointments`, `/api/consents`, `/api/doctors` writes,
+`/api/packages?includeInactive=true`, the CSV export) are open to match that
+behaviour. Public visitors can still book through `POST /api/bookings`, and new
+bookings always start as `pending` for the clinic to confirm.
 
-Public bookings always start as `pending`; the clinic confirms them in the
-dashboard. The admin session is a signed, `HttpOnly` cookie (`nuv_admin_session`,
-12 hours) created by `POST /api/admin/login` and cleared by `DELETE` on the same
-route. Failed logins are throttled (8 per IP per 10 minutes).
+`/admin/login` is kept as a redirect to `/admin` so old links still work.
 
-## Clinic dashboard access
-
-`/admin` needs two environment variables:
-
-| Variable | Purpose |
-| --- | --- |
-| `ADMIN_PASSWORD` | The shared clinic password |
-| `ADMIN_SESSION_SECRET` | Random value that signs the session cookie |
-
-Generate a secret with:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-```
-
-When either value is missing, the dashboard stays closed and login returns
-`503`. The guard lives in `lib/auth.ts`: `requireAdminPage()` protects the
-pages, `assertAdminRequest()` protects the API routes. Change the password by
-updating `ADMIN_PASSWORD` and redeploying; existing cookies expire on their own
-after 12 hours, or you can rotate `ADMIN_SESSION_SECRET` to end all sessions at
-once.
+Because the workspace and its data routes are public, restrict access at the
+deployment layer (for example a private network, an SSO proxy, or platform
+password protection) before the site holds real patient data.
 
 ## Structure
 
 ```
 app/
   page.tsx                 Landing page (server component)
-  admin/page.tsx           Clinic dashboard (session required)
-  admin/login/             Clinic sign-in form
+  admin/page.tsx           Clinic dashboard (no password gate)
+  admin/login/             Redirect to /admin for old links
   admin/documents/[id]/    Printable A4 medical documents
   api/                     Route handlers
 components/
@@ -138,13 +113,14 @@ types/clinic.ts            Shared domain types
 
 ## Bilingual UI
 
-All copy lives in `lib/i18n.ts`. The header carries a quiet `EN | ع` switch
+All copy lives in `lib/i18n.ts`. **English (LTR) is the default**; Arabic (RTL)
+is the secondary option. The header carries a quiet `EN | ع` switch
 (`components/LanguageToggle.tsx`) that matches the other header links. It writes
 the `nuv_lang` cookie (one year, `path=/`) and calls `router.refresh()`, so the
 server re-renders with the new `<html lang>` and `<html dir>` — no reload and no
-page flash. The switch is on `/`, `/admin` and `/admin/login`; Arabic is the
-default. The cookie name and max-age live in `lib/langCookie.ts` so the client
-switch and the server reader cannot drift apart.
+page flash. The switch is on `/` and `/admin`. Without a cookie, every route
+renders English. The cookie name and max-age live in `lib/langCookie.ts` so the
+client switch and the server reader cannot drift apart.
 
 Native date inputs paint their own localized placeholder, which mirrors into
 unreadable text on an Arabic browser. `components/DateInput.tsx` keeps the
@@ -154,9 +130,10 @@ neutral `dd / mm / yyyy` hint instead.
 ## Motion
 
 `components/ScrollReveal.tsx` reveals blocks marked with `data-reveal` as they
-enter the viewport, using one `IntersectionObserver` per page. Only `opacity`
-and `transform` animate, the hidden state is gated by the `reveal-ready` class on
-`<html>` (so content is visible without JavaScript), and
+enter the viewport, using one `IntersectionObserver` per page. Blocks rise 16px
+over ~1s with a long ease; `data-reveal="media"` blocks settle with a small scale
+instead. Only `opacity` and `transform` animate, the hidden state is gated by the
+`reveal-ready` class on `<html>` (so content is visible without JavaScript), and
 `prefers-reduced-motion: reduce` removes the animation entirely. Sticky headers
 use a solid `bg-canvas`, so scrolled text never shows through.
 

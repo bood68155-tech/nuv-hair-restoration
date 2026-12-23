@@ -6,7 +6,6 @@ import {
   queryValue,
   readJson,
 } from "@/lib/api";
-import { assertAdminRequest } from "@/lib/auth";
 import { createBooking } from "@/lib/booking";
 import { getSql } from "@/lib/db";
 import {
@@ -27,7 +26,6 @@ export const dynamic = "force-dynamic";
 /** GET /api/appointments — list/filter bookings by status, date, month, doctor or patient. */
 export async function GET(request: Request) {
   try {
-    await assertAdminRequest(request);
     const url = new URL(request.url);
     const query = parseWith(appointmentQuerySchema, {
       status: queryValue(url, "status"),
@@ -76,23 +74,14 @@ export async function GET(request: Request) {
   }
 }
 
-/**
- * POST /api/appointments — admin-created booking.
- * Public bookings use POST /api/bookings so the clinic dashboard stays closed.
- */
+/** POST /api/appointments — create a booking (same path as POST /api/bookings). */
 export async function POST(request: Request) {
-  try {
-    await assertAdminRequest(request);
-  } catch (error) {
-    return handleRouteError(error);
-  }
   return createBooking(request);
 }
 
 /** PATCH /api/appointments — update status (confirm/complete/cancel) or reschedule. */
 export async function PATCH(request: Request) {
   try {
-    await assertAdminRequest(request);
     const input = parseWith(appointmentUpdateSchema, await readJson(request));
     const sql = getSql();
 
@@ -148,7 +137,6 @@ export async function PATCH(request: Request) {
 /** DELETE /api/appointments?id= — remove a booking (admin CRUD). */
 export async function DELETE(request: Request) {
   try {
-    await assertAdminRequest(request);
     const url = new URL(request.url);
     const { id } = parseWith(idQuerySchema, { id: queryValue(url, "id") });
     const sql = getSql();

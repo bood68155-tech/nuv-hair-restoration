@@ -1,6 +1,5 @@
 import { ApiException, handleRouteError, ok, parseWith, queryValue, readJson } from "@/lib/api";
 import { toISODate } from "@/lib/appointments";
-import { assertAdminRequest } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { consentCreateSchema, consentQuerySchema } from "@/lib/validation";
 
@@ -9,7 +8,6 @@ export const dynamic = "force-dynamic";
 /** GET /api/consents — list consent forms and medical documents (filter by patient/appointment/type). */
 export async function GET(request: Request) {
   try {
-    await assertAdminRequest(request);
     const url = new URL(request.url);
     const query = parseWith(consentQuerySchema, {
       patient_id: queryValue(url, "patient_id"),
@@ -54,7 +52,6 @@ export async function GET(request: Request) {
 /** POST /api/consents — create a document, or update it (e.g. mark as signed) when `id` is supplied. */
 export async function POST(request: Request) {
   try {
-    await assertAdminRequest(request);
     const input = parseWith(consentCreateSchema, await readJson(request));
     const sql = getSql();
 

@@ -3,7 +3,7 @@
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { Ltr } from "@/components/Ltr";
-import { SectionLabel } from "@/components/SectionLabel";
+import { SectionIntro } from "@/components/SectionIntro";
 import { PRP_SESSION_USD, TECHNIQUE_RATES, ZONE_RANGES } from "@/lib/estimate";
 import { formatNumber, formatUsd } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
@@ -66,16 +66,11 @@ export function GraftCalculator({ d, lang }: { d: Dictionary; lang: Lang }) {
   };
 
   return (
-    <section id="calculator" className="border-b border-line py-20 lg:py-28">
+    <section id="calculator" className="border-b border-line py-20 sm:py-24 lg:py-32">
       <div className="shell">
-        <SectionLabel index={c.index} label={c.eyebrow} accent={c.eyebrowAccent} />
+        <SectionIntro index={c.index} label={c.eyebrow} accent={c.eyebrowAccent} title={c.title} lead={c.lead} />
 
-        <div className="mt-10 grid gap-8 lg:grid-cols-12 lg:items-end" data-reveal>
-          <h2 className="display-lg lg:col-span-7">{c.title}</h2>
-          <p className="text-base leading-8 text-muted lg:col-span-5">{c.lead}</p>
-        </div>
-
-        <div className="mt-12 grid border border-line lg:grid-cols-12">
+        <div className="mt-14 grid border border-line lg:mt-20 lg:grid-cols-12">
           {/* Controls */}
           <div className="p-6 sm:p-9 lg:col-span-7 lg:p-12">
             <fieldset>

@@ -1,6 +1,6 @@
 import { ArrowDownRight, ArrowLeft, ArrowRight } from "lucide-react";
 import { Ltr } from "@/components/Ltr";
-import { SectionLabel } from "@/components/SectionLabel";
+import { SectionIntro } from "@/components/SectionIntro";
 import type { Dictionary, Lang } from "@/lib/i18n";
 
 /**
@@ -93,21 +93,18 @@ export function HairClinicSceneSlot({ d, lang }: { d: Dictionary; lang: Lang }) 
   const Forward = lang === "ar" ? ArrowLeft : ArrowRight;
 
   return (
-    <section id="scene" className="relative overflow-hidden border-b border-line bg-band py-20 lg:py-28">
+    <section id="scene" className="relative overflow-hidden border-b border-line bg-band py-20 sm:py-24 lg:py-32">
       <div className="shell">
-        <SectionLabel index={s.index} label={s.eyebrow} accent={s.eyebrowAccent} />
+        <SectionIntro index={s.index} label={s.eyebrow} accent={s.eyebrowAccent} title={s.title} lead={s.body} />
 
-        <div className="mt-10 grid gap-10 lg:grid-cols-12 lg:gap-14" data-reveal>
+        <div className="mt-14 grid gap-10 lg:mt-20 lg:grid-cols-12 lg:gap-14">
           {/* Copy column */}
           <div className="flex flex-col lg:col-span-5">
             <span className="chip chip-dot w-fit border-line-strong">
               {s.status}
             </span>
 
-            <h2 className="display-lg mt-7">{s.title}</h2>
-            <p className="mt-6 max-w-lg text-base leading-[1.95] text-muted">{s.body}</p>
-
-            <ol className="mt-10 border-t border-line">
+            <ol className="mt-6 border-t border-line">
               {s.phases.map((phase) => {
                 const isNext = phase.state === "next";
                 const isDone = phase.state === "done";

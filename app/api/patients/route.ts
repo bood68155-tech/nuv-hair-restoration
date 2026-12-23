@@ -7,7 +7,6 @@ import {
   queryValue,
   readJson,
 } from "@/lib/api";
-import { assertAdminRequest } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { idQuerySchema, patientCreateSchema, patientQuerySchema, patientUpdateSchema } from "@/lib/validation";
 
@@ -16,7 +15,6 @@ export const dynamic = "force-dynamic";
 /** GET /api/patients — list/search patient medical profiles, or fetch one with ?id=. */
 export async function GET(request: Request) {
   try {
-    await assertAdminRequest(request);
     const url = new URL(request.url);
     const sql = getSql();
 
@@ -55,7 +53,6 @@ export async function GET(request: Request) {
 /** POST /api/patients — create a patient medical profile. */
 export async function POST(request: Request) {
   try {
-    await assertAdminRequest(request);
     const input = parseWith(patientCreateSchema, await readJson(request));
     const sql = getSql();
 
@@ -76,7 +73,6 @@ export async function POST(request: Request) {
 /** PATCH /api/patients — update a medical profile (Norwood stage, donor density, notes, ...). */
 export async function PATCH(request: Request) {
   try {
-    await assertAdminRequest(request);
     const input = parseWith(patientUpdateSchema, await readJson(request));
     const sql = getSql();
     const has = (key: keyof typeof input) => input[key] !== undefined;

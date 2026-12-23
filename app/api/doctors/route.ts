@@ -1,5 +1,4 @@
 import { ApiException, ok, handleRouteError, parseWith, queryValue, readJson } from "@/lib/api";
-import { assertAdminRequest } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { doctorCreateSchema, doctorQuerySchema, doctorUpdateSchema } from "@/lib/validation";
 
@@ -8,7 +7,6 @@ export const dynamic = "force-dynamic";
 /** GET /api/doctors — list doctors and credentials (active only by default). */
 export async function GET(request: Request) {
   try {
-    await assertAdminRequest(request);
     const url = new URL(request.url);
     const query = parseWith(doctorQuerySchema, {
       includeInactive: queryValue(url, "includeInactive"),
@@ -32,7 +30,6 @@ export async function GET(request: Request) {
 /** POST /api/doctors — add a doctor, or update when `id` is included. */
 export async function POST(request: Request) {
   try {
-    await assertAdminRequest(request);
     const input = parseWith(doctorCreateSchema, await readJson(request));
     const sql = getSql();
     const certifications = JSON.stringify(input.certifications);
@@ -70,7 +67,6 @@ export async function POST(request: Request) {
 /** PATCH /api/doctors — partial update (for example, toggling is_active). */
 export async function PATCH(request: Request) {
   try {
-    await assertAdminRequest(request);
     const input = parseWith(doctorUpdateSchema, await readJson(request));
     const sql = getSql();
     const has = (key: keyof typeof input) => input[key] !== undefined;

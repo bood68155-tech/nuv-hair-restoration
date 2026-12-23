@@ -1,5 +1,4 @@
 import { ApiException, ok, handleRouteError, parseWith, queryValue, readJson } from "@/lib/api";
-import { assertAdminRequest } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { packageInputSchema, packageQuerySchema } from "@/lib/validation";
 import type { HairPackage } from "@/types/clinic";
@@ -20,8 +19,6 @@ export async function GET(request: Request) {
     };
     const query = parseWith(packageQuerySchema, raw);
     const includeInactive = query.includeInactive === "true";
-    // Inactive packages are clinic data; the public list only shows active ones.
-    if (includeInactive) await assertAdminRequest(request);
     const technique = query.technique ?? null;
 
     const sql = getSql();
@@ -44,7 +41,6 @@ export async function GET(request: Request) {
 /** POST /api/packages — create a package, or update one when `id` or an existing `slug` is supplied. */
 export async function POST(request: Request) {
   try {
-    await assertAdminRequest(request);
     const input = parseWith(packageInputSchema, await readJson(request));
     const sql = getSql();
 

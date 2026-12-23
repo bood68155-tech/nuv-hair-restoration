@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ArrowLeft, ArrowRight, CircleAlert } from "lucide-react";
 import { Ltr } from "@/components/Ltr";
 import { PrintButton } from "@/components/admin/PrintButton";
-import { requireAdminPage } from "@/lib/auth";
 import { getDocumentBundle } from "@/lib/data";
 import { formatDate, formatNumber } from "@/lib/format";
 import { DIR, getDictionary } from "@/lib/i18n";
@@ -46,7 +45,6 @@ function SignatureLine({ label, dateLabel }: { label: string; dateLabel: string 
  */
 export default async function DocumentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  await requireAdminPage(`/admin/documents/${id}`);
   const lang = await getLang();
   const d = getDictionary(lang);
   const t = d.admin.docPage;

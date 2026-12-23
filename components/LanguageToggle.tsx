@@ -6,12 +6,12 @@ import { LANG_COOKIE_VALUE_MAX_AGE } from "@/lib/langCookie";
 import type { Lang } from "@/lib/i18n";
 
 const OPTIONS: { value: Lang; label: string; font: string; title: string }[] = [
-  { value: "ar", label: "ع", font: "font-ar text-[15px] leading-none", title: "العربية" },
   { value: "en", label: "EN", font: "font-en text-[13px] leading-none tracking-[0.06em]", title: "English" },
+  { value: "ar", label: "ع", font: "font-ar text-[15px] leading-none", title: "العربية" },
 ];
 
 /**
- * Inline EN / ع switch. It matches the quiet header links instead of a button
+ * Inline EN / ع switch with English as the default. It matches the quiet header links instead of a button
  * box, writes the `nuv_lang` cookie and re-renders the server components so
  * <html lang> and <html dir> follow the choice on every route.
  */

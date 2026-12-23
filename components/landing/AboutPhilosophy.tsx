@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { Ltr } from "@/components/Ltr";
-import { SectionLabel } from "@/components/SectionLabel";
+import { SectionIntro } from "@/components/SectionIntro";
 import type { Dictionary, Lang } from "@/lib/i18n";
 
 /** Lightweight SVG technical study of the scalp zones — no 3D libraries. */
@@ -93,18 +93,11 @@ export function AboutPhilosophy({ d, lang }: { d: Dictionary; lang: Lang }) {
   const p = d.philosophy;
 
   return (
-    <section id="about" className="border-b border-line py-20 lg:py-28">
+    <section id="about" className="border-b border-line py-20 sm:py-24 lg:py-32">
       <div className="shell">
-        <SectionLabel index={p.index} label={p.eyebrow} accent={p.eyebrowAccent} />
+        <SectionIntro index={p.index} label={p.eyebrow} accent={p.pillarsTitle} title={p.title} />
 
-        <div className="mt-10 grid gap-10 lg:mt-14 lg:grid-cols-12 lg:gap-12" data-reveal>
-          <h2 className="display-lg lg:col-span-8">{p.title}</h2>
-          <p className="label-en hidden self-end text-muted lg:col-span-4 lg:block lg:text-end">
-            {p.eyebrowAccent} — {p.pillarsTitle}
-          </p>
-        </div>
-
-        <div className="mt-12 grid gap-12 lg:mt-16 lg:grid-cols-12 lg:gap-14">
+        <div className="mt-14 grid gap-12 lg:mt-20 lg:grid-cols-12 lg:gap-14">
           {/* Narrative */}
           <div className="flex flex-col justify-between gap-10 lg:col-span-6 xl:col-span-5">
             <div className="space-y-7">

@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { LoaderCircle, LogOut, RefreshCw } from "lucide-react";
+import { LoaderCircle, RefreshCw } from "lucide-react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import { AppointmentsTab } from "@/components/admin/AppointmentsTab";
 import { DoctorsTab } from "@/components/admin/DoctorsTab";
@@ -60,7 +59,6 @@ async function fetchAllData(): Promise<AdminData> {
 
 export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; today: string }) {
   const a = d.admin;
-  const router = useRouter();
 
   const [tab, setTab] = useState<TabKey>("appointments");
   const [data, setData] = useState<AdminData>(EMPTY_DATA);
@@ -142,20 +140,6 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
                 <RefreshCw size={14} strokeWidth={1.6} />
               )}
               {a.refresh}
-            </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              aria-label={a.login.signOut}
-              title={a.login.signOut}
-              onClick={async () => {
-                await fetch("/api/admin/login", { method: "DELETE" });
-                router.replace("/admin/login");
-                router.refresh();
-              }}
-            >
-              <LogOut size={14} strokeWidth={1.6} />
-              <span>{a.login.signOut}</span>
             </button>
           </div>
         </div>

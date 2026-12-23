@@ -1,6 +1,5 @@
 import { handleRouteError, parseWith, queryValue } from "@/lib/api";
 import { toISODate } from "@/lib/appointments";
-import { assertAdminRequest } from "@/lib/auth";
 import { getSql } from "@/lib/db";
 import { monthKey } from "@/lib/format";
 import { exportQuerySchema } from "@/lib/validation";
@@ -22,7 +21,6 @@ function csvCell(value: unknown): string {
  */
 export async function GET(request: Request) {
   try {
-    await assertAdminRequest(request);
     const url = new URL(request.url);
     const query = parseWith(exportQuerySchema, {
       month: queryValue(url, "month") ?? monthKey(),
