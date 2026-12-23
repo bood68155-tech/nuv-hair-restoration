@@ -1,0 +1,426 @@
+@import "tailwindcss";
+
+/* -------------------------------------------------------------------------- */
+/*  NUV design tokens — architectural canvas, hairline borders, sharp corners */
+/*  Light theme is defined in :root. A dark-mode toggle can later activate     */
+/*  [data-theme="dark"] without touching any component class.                 */
+/* -------------------------------------------------------------------------- */
+
+:root {
+  --canvas: #f4f2ee;
+  --surface: #ffffff;
+  --ink: #141413;
+  --muted: #5c5a55;
+  --accent: #2b2623;
+  --accent-ink: #f4f2ee;
+  --line: rgba(20, 20, 19, 0.14);
+  --line-strong: rgba(20, 20, 19, 0.34);
+  --band: #ebe7e0;
+  --wash: rgba(20, 20, 19, 0.04);
+  --success: #2f5d3a;
+  --warning: #8a5a12;
+  --danger: #8c2f24;
+  --selection: rgba(43, 38, 35, 0.16);
+  --font-ar: "Alexandria Variable", "Alexandria", ui-sans-serif, system-ui, sans-serif;
+  --font-en: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+
+[data-theme="dark"] {
+  --canvas: #121110;
+  --surface: #1a1917;
+  --ink: #f1efe9;
+  --muted: #a8a49b;
+  --accent: #e9e4d9;
+  --accent-ink: #141413;
+  --line: rgba(241, 239, 233, 0.16);
+  --line-strong: rgba(241, 239, 233, 0.4);
+  --band: #1f1e1b;
+  --wash: rgba(241, 239, 233, 0.05);
+  --success: #86c596;
+  --warning: #e0b25f;
+  --danger: #e5887b;
+  --selection: rgba(233, 228, 217, 0.22);
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-band: var(--band);
+  --color-wash: var(--wash);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-danger: var(--danger);
+
+  --font-ar: var(--font-ar);
+  --font-en: var(--font-en);
+  --font-sans: var(--font-ar);
+
+  --radius-none: 0px;
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-radius: 0 !important;
+    border-color: var(--line);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    background: var(--canvas);
+  }
+
+  body {
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--font-ar);
+    font-feature-settings: "ss01" on;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    min-height: 100dvh;
+  }
+
+  ::selection {
+    background: var(--selection);
+    color: var(--ink);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  html[dir="ltr"] body {
+    font-family: var(--font-en);
+  }
+
+  input,
+  textarea,
+  select,
+  button {
+    font-family: inherit;
+  }
+
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible,
+  button:focus-visible,
+  a:focus-visible {
+    outline: 1.5px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  table {
+    border-collapse: collapse;
+  }
+}
+
+@layer components {
+  /* Small uppercase technical label — Latin accent typography. */
+  .label-en {
+    font-family: var(--font-en);
+    font-size: 0.6875rem;
+    line-height: 1.2;
+    font-weight: 500;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  .font-en {
+    font-family: var(--font-en);
+  }
+
+  .font-ar {
+    font-family: var(--font-ar);
+  }
+
+  /* Page shell with architectural side gutters. */
+  .shell {
+    width: 100%;
+    margin-inline: auto;
+    max-width: 1560px;
+    padding-inline: clamp(1.25rem, 4vw, 4.5rem);
+  }
+
+  .hairline-t {
+    border-top: 1px solid var(--line);
+  }
+  .hairline-b {
+    border-bottom: 1px solid var(--line);
+  }
+
+  /* Editorial display type */
+  .display-xl {
+    font-size: clamp(2.75rem, 7.2vw, 7.25rem);
+    line-height: 1.02;
+    letter-spacing: -0.035em;
+    font-weight: 500;
+  }
+  .display-lg {
+    font-size: clamp(2.1rem, 4.6vw, 4.75rem);
+    line-height: 1.11;
+    letter-spacing: -0.03em;
+    font-weight: 500;
+  }
+  .display-md {
+    font-size: clamp(1.65rem, 3vw, 2.9rem);
+    line-height: 1.14;
+    letter-spacing: -0.025em;
+    font-weight: 500;
+  }
+  html[dir="ltr"] .display-xl,
+  html[dir="ltr"] .display-lg,
+  html[dir="ltr"] .display-md {
+    letter-spacing: -0.04em;
+  }
+
+  /* Underline-on-hover editorial link */
+  .link-line {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding-block: 0.2rem;
+  }
+  .link-line::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 0;
+    bottom: 0;
+    height: 1px;
+    width: 100%;
+    background: currentColor;
+    transform: scaleX(0);
+    transform-origin: left;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  html[dir="rtl"] .link-line::after {
+    transform-origin: right;
+  }
+  .link-line:hover::after,
+  .link-line:focus-visible::after {
+    transform: scaleX(1);
+  }
+
+  /* Mirror a directional icon in RTL layouts. */
+  html[dir="rtl"] .icon-flip {
+    transform: scaleX(-1);
+  }
+
+  /* Faint architectural blueprint grid used behind hero / scene slot */
+  .blueprint {
+    background-image:
+      linear-gradient(to right, var(--line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+    background-size: 56px 56px;
+  }
+  .blueprint-fine {
+    background-image:
+      linear-gradient(to right, var(--line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+    background-size: 24px 24px;
+  }
+
+  /* Inputs */
+  .field {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    color: var(--ink);
+    padding: 0.8rem 0.9rem;
+    font-size: 0.9375rem;
+    line-height: 1.4;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .field::placeholder {
+    color: var(--muted);
+    opacity: 0.7;
+  }
+  .field:hover {
+    border-color: var(--line-strong);
+  }
+  .field:focus {
+    border-color: var(--ink);
+    outline: none;
+  }
+  select.field {
+    appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, var(--ink) 50%),
+      linear-gradient(135deg, var(--ink) 50%, transparent 50%);
+    background-position:
+      calc(100% - 18px) 55%,
+      calc(100% - 13px) 55%;
+    background-size:
+      5px 5px,
+      5px 5px;
+    background-repeat: no-repeat;
+    padding-inline-end: 2.2rem;
+  }
+  html[dir="rtl"] select.field {
+    background-position:
+      18px 55%,
+      13px 55%;
+    padding-inline-end: 0.9rem;
+    padding-inline-start: 2.2rem;
+  }
+  textarea.field {
+    resize: vertical;
+    min-height: 6rem;
+  }
+  .field-error {
+    border-color: var(--danger);
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.65rem;
+    padding: 0.95rem 1.5rem;
+    font-size: 0.9375rem;
+    font-weight: 500;
+    line-height: 1;
+    border: 1px solid transparent;
+    cursor: pointer;
+    transition:
+      background 0.25s ease,
+      color 0.25s ease,
+      border-color 0.25s ease,
+      transform 0.25s ease;
+    white-space: nowrap;
+  }
+  .btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--ink);
+    color: var(--canvas);
+    border-color: var(--ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .btn-outline {
+    background: transparent;
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+  .btn-outline:hover:not(:disabled) {
+    background: var(--ink);
+    color: var(--canvas);
+    border-color: var(--ink);
+  }
+  .btn-ghost {
+    background: transparent;
+    color: var(--ink);
+    border-color: transparent;
+    padding-inline: 0.5rem;
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--wash);
+  }
+  .btn-sm {
+    padding: 0.5rem 0.8rem;
+    font-size: 0.8125rem;
+    gap: 0.35rem;
+  }
+
+  /* Status chips — square, hairline, quiet */
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border: 1px solid var(--line);
+    padding: 0.22rem 0.55rem;
+    font-size: 0.75rem;
+    line-height: 1.2;
+    white-space: nowrap;
+    background: transparent;
+    color: var(--ink);
+  }
+  .chip-dot::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+    display: inline-block;
+  }
+
+  /* Editorial reveal animation */
+  @keyframes nuv-rise {
+    from {
+      opacity: 0;
+      transform: translateY(18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+  .rise {
+    animation: nuv-rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .rise-1 {
+    animation-delay: 0.08s;
+  }
+  .rise-2 {
+    animation-delay: 0.18s;
+  }
+  .rise-3 {
+    animation-delay: 0.3s;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    .rise,
+    .rise-1,
+    .rise-2,
+    .rise-3 {
+      animation: none;
+    }
+    * {
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Print styles for the A4 medical documents */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #ffffff !important;
+    color: #141413 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+}
