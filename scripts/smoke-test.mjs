@@ -67,15 +67,15 @@ try {
   check("GET / → 200", home.res.status === 200, home.res.status);
   check(
     "Home default (no cookie): LTR + English hero",
-    home.text.includes('lang="en"') && home.text.includes('dir="ltr"') && home.text.includes("Hairline engineering"),
+    home.text.includes('lang="en"') && home.text.includes('dir="ltr"') && home.text.includes("Restoration") && home.text.includes("Book a consultation"),
   );
   const homeAr = await call("/", { headers: { Cookie: "nuv_lang=ar" } });
   check(
     "Home (ar cookie): RTL + Arabic brand",
-    homeAr.text.includes('dir="rtl"') && homeAr.text.includes("NUV لزراعة الشعر والترميم"),
+    homeAr.text.includes('dir="rtl"') && homeAr.text.includes("نوف لزراعة الشعر"),
   );
-  check("Home: both EN and ع switch options", home.text.includes(">EN<") && home.text.includes(">ع<"));
-  check("Home: sections present", ["about", "techniques", "calculator", "scene", "results", "book"].every((id) => home.text.includes(`id="${id}"`)));
+  check("Home: language switch in both languages", home.text.includes("عربي") && homeAr.text.includes(">EN<"));
+  check("Home: sections present", ["about", "techniques", "calculator", "scene", "results", "faq", "track", "book"].every((id) => home.text.includes(`id="${id}"`)));
   check("Home: 3D scalp mount point", home.text.includes('id="hair-clinic-scene-slot"') && home.text.includes("data-ready-for"));
   check("Home: package data from DB", home.text.includes("DHI Sapphire") && home.text.includes("FUE Micro") && home.text.includes("PRP Boost"));
   check("Home: no hero image generation error", home.text.includes("/images/hero-portrait.png") || home.text.includes("hero-portrait"));
@@ -90,12 +90,12 @@ try {
   check("GET /admin without a password → 200 workspace", admin.res.status === 200, admin.res.status);
   check(
     "Admin default (no cookie): LTR English dashboard",
-    admin.text.includes('lang="en"') && admin.text.includes('dir="ltr"') && admin.text.includes("Clinic management") && admin.text.includes("New consultations"),
+    admin.text.includes('lang="en"') && admin.text.includes('dir="ltr"') && admin.text.includes("Workspace") && admin.text.includes("Overview"),
   );
   const adminArText = await (await fetch(`${BASE}/admin`, { headers: { Cookie: "nuv_lang=ar" } })).text();
   check(
     "Admin (ar cookie): RTL Arabic dashboard",
-    adminArText.includes('dir="rtl"') && adminArText.includes("إدارة العيادة") && adminArText.includes("استشارات جديدة"),
+    adminArText.includes('dir="rtl"') && adminArText.includes("لوحة العيادة") && adminArText.includes("نظرة عامة"),
   );
   const loginRedirect = await call("/admin/login", { redirect: "manual" });
   check(

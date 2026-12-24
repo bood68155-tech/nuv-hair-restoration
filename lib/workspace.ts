@@ -1,0 +1,66 @@
+import type { Lang } from "@/lib/i18n";
+
+/** Copy for the workspace shell and overview. The tabs keep theirs in lib/i18n.ts. */
+const en = {
+  workspace: "Workspace",
+  overview: "Overview",
+  greeting: ["Good morning.", "Good afternoon.", "Good evening."],
+  summary: (today: number, pending: number) =>
+    `${today === 0 ? "No visits today" : today === 1 ? "1 visit today" : `${today} visits today`}, and ${pending === 1 ? "1 request is" : `${pending} requests are`} waiting for confirmation.`,
+  today: "Visits today",
+  pending: "Waiting for confirmation",
+  patients: "Patients on file",
+  grafts: "Planned grafts",
+  todayNote: "From confirmed and new bookings",
+  pendingNote: "Confirm or move them in Appointments",
+  allClear: "Nothing waiting",
+  patientsNote: (doctors: number) => `${doctors} active ${doctors === 1 ? "doctor" : "doctors"}`,
+  graftsNote: "Upper estimate, cancelled visits excluded",
+  todayList: "Today’s schedule",
+  upcomingList: "Coming up",
+  none: "No upcoming visits. New bookings from the site appear here.",
+  viewAll: "All appointments",
+  nextUp: "Next visit",
+  noNext: "No visit is scheduled yet.",
+  openChart: "Open patient file",
+  quick: "Quick actions",
+  confirm: "Confirm",
+  openTitle: "This workspace is open to anyone with the link.",
+  openBody: "Set ADMIN_PASSWORD in the Vercel environment variables, then redeploy. Do it before storing real patient data.",
+  signOut: "Sign out",
+  loginLine: "A calmer way to run the clinic day.",
+  loginPoints: ["Today’s schedule", "Patient files", "Documents and prices"],
+};
+
+const ar: typeof en = {
+  workspace: "لوحة العيادة",
+  overview: "نظرة عامة",
+  greeting: ["صباح الخير.", "مساء الخير.", "مساء الخير."],
+  summary: (today, pending) =>
+    `${today === 0 ? "لا زيارات اليوم" : `زيارات اليوم: ${today}`}، ${pending === 0 ? "ولا طلبات بانتظار التأكيد" : `وطلبات بانتظار التأكيد: ${pending}`}.`,
+  today: "زيارات اليوم",
+  pending: "بانتظار التأكيد",
+  patients: "ملفات المرضى",
+  grafts: "البصيلات المخططة",
+  todayNote: "من الحجوزات المؤكدة والجديدة",
+  pendingNote: "أكّدها أو انقلها من تبويب المواعيد",
+  allClear: "لا شيء بالانتظار",
+  patientsNote: (doctors) => `أطباء نشطون: ${doctors}`,
+  graftsNote: "الحد الأعلى للتقدير، بدون الملغاة",
+  todayList: "جدول اليوم",
+  upcomingList: "المواعيد القادمة",
+  none: "لا مواعيد قادمة. تظهر هنا الحجوزات الجديدة من الموقع.",
+  viewAll: "كل المواعيد",
+  nextUp: "الزيارة القادمة",
+  noNext: "لا توجد زيارة مجدولة بعد.",
+  openChart: "افتح ملف المريض",
+  quick: "إجراءات سريعة",
+  confirm: "تأكيد",
+  openTitle: "اللوحة مفتوحة لأي شخص معه الرابط.",
+  openBody: "أضف ADMIN_PASSWORD في متغيرات البيئة على Vercel ثم أعد النشر. افعل ذلك قبل حفظ بيانات مرضى حقيقيين.",
+  signOut: "تسجيل الخروج",
+  loginLine: "إدارة أهدأ ليوم العيادة.",
+  loginPoints: ["جدول اليوم", "ملفات المرضى", "الوثائق والأسعار"],
+};
+
+export const workspace: Record<Lang, typeof en> = { ar, en };

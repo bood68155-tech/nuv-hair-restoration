@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ScalpScene, ScalpView } from "@/lib/scalpScene";
 import type { NorwoodStage, SelectableZone } from "@/types/clinic";
 
-/** Mounts the three.js scalp only when the visitor gets near it, so it never slows the first load. */
+/** Loads the 3D bust only when the visitor gets near it, so it never slows the first paint. */
 export function ScalpViewer({
   stage,
   zones,
@@ -59,7 +59,7 @@ export function ScalpViewer({
           if (!cancelled) setStatus("failed");
         }
       },
-      { rootMargin: "500px" },
+      { rootMargin: "600px" },
     );
     observer.observe(node);
 
@@ -83,10 +83,10 @@ export function ScalpViewer({
         data-ready-for="three-glb"
         role="img"
         aria-label={label}
-        className={`h-full w-full cursor-grab transition-opacity duration-700 active:cursor-grabbing ${status === "ready" ? "" : "opacity-0"}`}
+        className={`h-full w-full cursor-grab transition-opacity duration-1000 active:cursor-grabbing ${status === "ready" ? "" : "opacity-0"}`}
       />
       {status !== "ready" ? (
-        <p className="absolute inset-0 grid place-items-center p-10 text-center text-sm text-muted">
+        <p className="absolute inset-0 grid place-items-center p-10 text-center text-sm text-ink/70">
           {status === "failed" ? failedText : loadingText}
         </p>
       ) : null}

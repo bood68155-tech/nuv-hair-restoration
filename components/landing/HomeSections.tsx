@@ -1,0 +1,455 @@
+"use client";
+
+import Image from "next/image";
+import { useState, type CSSProperties } from "react";
+import { ArrowDown, ArrowRight, ArrowUpRight, Phone } from "lucide-react";
+import { useBooking } from "@/components/BookingProvider";
+import { Reveal, RevealLines, ScrollWords, useScrollProgress } from "@/components/landing/Motion";
+import { RecoveryTracker } from "@/components/landing/RecoveryTracker";
+import { BrandMark, ParallaxImage, toLines } from "@/components/landing/shared";
+import { LanguageSwitch } from "@/components/landing/SiteHeader";
+import { Ltr } from "@/components/Ltr";
+import type { NextSlot } from "@/lib/availability";
+import { CLINIC_EMAIL, CLINIC_PHONE } from "@/lib/clinic";
+import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/format";
+import type { Dictionary, Lang } from "@/lib/i18n";
+import { landing } from "@/lib/landing";
+import type { Doctor } from "@/types/clinic";
+
+const WRAP = "mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-[3.75rem]";
+const TEL = `tel:${CLINIC_PHONE.replace(/[^+\d]/g, "")}`;
+
+export function HeroSection({ lang, open, next }: { lang: Lang; open: boolean; next: NextSlot | null }) {
+  const t = landing[lang];
+  const { openBooking, requestSlot } = useBooking();
+
+  return (
+    <section id="top" className="grain bg-gold relative isolate flex min-h-[100svh] flex-col overflow-hidden pt-[4.4rem]">
+      <div className={cn(WRAP, "relative flex flex-1 flex-col justify-center py-16")}>
+        <RevealLines
+          as="h1"
+          immediate
+          delay={150}
+          stagger={110}
+          className="display-hero"
+          lines={[
+            { content: t.hero.l1, className: "ps-[16%] sm:ps-[22%]" },
+            {
+              content: (
+                <span className="flex flex-wrap items-baseline justify-between gap-x-6">
+                  <span>{t.hero.l2[0]}</span>
+                  <span>{t.hero.l2[1]}</span>
+                </span>
+              ),
+            },
+            { content: t.hero.l3, className: "text-end" },
+            { content: <span className="text-[0.34em] tracking-[-0.03em]">{t.hero.l4}</span>, className: "ps-[16%] pt-3 sm:ps-[22%]" },
+          ]}
+        />
+      </div>
+
+      <div className={cn(WRAP, "relative grid gap-6 pb-8 md:grid-cols-3 md:items-end")}>
+        <Reveal delay={700}>
+          <a href="#intro" className="eyebrow inline-flex items-center gap-3">
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-ink/40">
+              <ArrowDown size={14} strokeWidth={1.5} />
+            </span>
+            {t.hero.scroll}
+          </a>
+        </Reveal>
+        <Reveal delay={800} className="text-sm leading-[1.6] md:text-center">
+          <p className="inline-flex items-center gap-2">
+            <span className={cn("h-1.5 w-1.5 rounded-full", open ? "bg-ink" : "border border-ink")} aria-hidden />
+            {open ? t.open : t.closed}
+          </p>
+          {next ? (
+            <p>
+              {t.nextSlot}:{" "}
+              <button
+                type="button"
+                onClick={() => requestSlot({ doctorId: next.doctorId, date: next.date, slot: next.slot })}
+                title={t.takeSlot}
+                className="border-b border-ink/50 transition-colors hover:border-ink"
+              >
+                {formatDate(next.date, lang)} · <Ltr>{next.slot}</Ltr>
+              </button>
+            </p>
+          ) : null}
+        </Reveal>
+        <Reveal delay={900} className="flex md:justify-end">
+          <button type="button" onClick={openBooking} className="btn btn-dark btn-sm">
+            {t.hero.bookCta}
+            <ArrowUpRight size={14} strokeWidth={1.6} className="rtl:-scale-x-100" />
+          </button>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+export function IntroSection({ lang }: { lang: Lang }) {
+  const t = landing[lang];
+  return (
+    <section id="intro" className="scroll-mt-20 bg-cream">
+      <div className={cn(WRAP, "py-24 md:py-32")}>
+        <ScrollWords className="lead-text max-w-[66rem]" highlight={t.intro.highlight} text={t.intro.text} />
+        <div className="mt-20 h-px w-full bg-ink/50 md:mt-28" />
+        <div className="grid gap-8 pt-8 sm:grid-cols-3">
+          {t.stats.map(([value, label], index) => (
+            <Reveal key={label} delay={index * 120}>
+              <p className="display-title">{value}</p>
+              <p className="mt-2 text-sm text-muted">{label}</p>
+            </Reveal>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Full-bleed picture that opens out of a framed window while scrolling. */
+export function FocusSection({ lang }: { lang: Lang }) {
+  const t = landing[lang].focus;
+  const ref = useScrollProgress<HTMLElement>("sticky");
+  const open = "min(var(--progress) * 1.6, 1)";
+  const slide = (distance: string) => ({ transform: `translateX(calc((1 - min(var(--progress) * 1.4, 1)) * ${distance}))` });
+
+  return (
+    <section ref={ref} aria-label={t.aria} className="relative h-[230vh] bg-cream" style={{ "--progress": 0 } as CSSProperties}>
+      <div className="sticky top-0 h-[100svh] overflow-hidden">
+        <div
+          className="absolute inset-0 will-change-[clip-path]"
+          style={{ clipPath: `inset(calc((1 - ${open}) * 18%) calc((1 - ${open}) * 28%) round calc((1 - ${open}) * 6px))` }}
+        >
+          <Image
+            src="/images/focus.jpg"
+            alt={t.alt}
+            fill
+            sizes="100vw"
+            className="object-cover"
+            style={{ objectPosition: "32% 50%", transform: `scale(calc(1.18 - ${open} * 0.18))` }}
+          />
+          <div className="absolute inset-0 bg-ink/35" aria-hidden />
+        </div>
+        <div
+          aria-hidden
+          className="pointer-events-none absolute left-1/2 top-1/2 h-[64%] w-[34%] -translate-x-1/2 -translate-y-1/2 border border-cream/45"
+          style={{ opacity: "clamp(0, (var(--progress) - 0.08) * 3, 1)" }}
+        />
+        <div className={cn(WRAP, "relative flex h-full flex-col justify-center text-cream")}>
+          <h2 className="display-section" style={{ opacity: "clamp(0, (var(--progress) - 0.12) * 4, 1)" }}>
+            <span className="block" style={slide("-12vw")}>{t.lines[0]}</span>
+            <span className="block text-end" style={slide("12vw")}>{t.lines[1]}</span>
+            <span className="block ps-[18%]" style={slide("-8vw")}>{t.lines[2]}</span>
+          </h2>
+          <p className="mt-10 max-w-md self-end text-[0.95rem] leading-[1.6] text-cream/90" style={{ opacity: "calc(max(var(--progress) * 2.4 - 1.1, 0))" }}>
+            {t.body}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const APPROACH_IMAGES = ["/images/plan.jpg", "/images/donor.jpg", "/images/hero-portrait.png"];
+
+export function ApproachSection({ lang }: { lang: Lang }) {
+  const t = landing[lang];
+  const [openIndex, setOpenIndex] = useState<number | null>(null);
+  return (
+    <section id="about" className="scroll-mt-20 bg-cream">
+      <div className={cn(WRAP, "py-24 md:py-36")}>
+        <RevealLines className="display-section" lines={toLines(t.approachLines)} />
+        <div className="mt-16 grid gap-3 md:mt-24 md:grid-cols-3 md:gap-4">
+          {t.distinctions.map((item, index) => {
+            const on = openIndex === index;
+            return (
+              <Reveal key={item.title} delay={index * 110}>
+                <button
+                  type="button"
+                  aria-expanded={on}
+                  onClick={() => setOpenIndex(on ? null : index)}
+                  className="group flex h-full w-full flex-col overflow-hidden rounded-[4px] bg-sand/70 text-start transition-colors duration-500 hover:bg-sand"
+                >
+                  <span className="relative block aspect-[4/3] w-full overflow-hidden">
+                    <Image
+                      src={APPROACH_IMAGES[index]}
+                      alt=""
+                      fill
+                      sizes="(min-width: 768px) 33vw, 100vw"
+                      className="object-cover transition-transform duration-[1.4s] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.05]"
+                      style={{ objectPosition: index === 2 ? "50% 22%" : "50% 40%" }}
+                    />
+                    <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-ink/25 via-transparent to-transparent" />
+                    <span className="absolute start-5 top-5 grid h-10 w-10 place-items-center rounded-full bg-cream/90 md:start-6 md:top-6">
+                      <span className="plus-mark !h-4 !w-4" data-open={on} />
+                    </span>
+                    <span className="eyebrow absolute end-5 top-6 text-cream md:end-6 md:top-7">0{index + 1}</span>
+                  </span>
+                  <span className="flex flex-1 flex-col p-7 md:p-8">
+                    <span className="display-title block !text-[1.6rem] md:!text-[1.75rem]">{item.title}</span>
+                    <span
+                      className={cn(
+                        "grid transition-[grid-template-rows,opacity] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                        on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0 md:group-hover:grid-rows-[1fr] md:group-hover:opacity-100",
+                      )}
+                    >
+                      <span className="overflow-hidden">
+                        <span className="block pt-4 text-[0.92rem] leading-[1.6] text-muted">{item.body}</span>
+                      </span>
+                    </span>
+                  </span>
+                </button>
+              </Reveal>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function initials(name: string): string {
+  const words = name.replace(/^(د\.|Dr\.?)\s*/i, "").split(/\s+/);
+  return words.slice(0, 2).map((word) => word.replace(/^ال/, "")[0] ?? "").join(" ");
+}
+
+/** Statement next to a picture, followed by the active doctors from the database. */
+export function StatementSection({ lang, doctors }: { lang: Lang; doctors: Doctor[] }) {
+  const t = landing[lang];
+  return (
+    <section className="bg-cream">
+      <div className={cn(WRAP, "pb-24 md:pb-36")}>
+        <div className="h-px w-full bg-ink/50" />
+        <div className="grid gap-12 pt-20 md:pt-28 lg:grid-cols-12 lg:gap-10">
+          <div className="lg:col-span-7">
+            <RevealLines className="display-section" lines={toLines(t.statementLines)} />
+            <Reveal delay={200} className="mt-12 max-w-lg">
+              <p className="text-[1.05rem] leading-[1.65] text-ink/80">{t.statementBody}</p>
+              {doctors.length > 0 ? (
+                <div className="mt-8 border-t border-ink/20 pt-6">
+                  <h3 className="eyebrow text-muted">{t.teamTitle}</h3>
+                  <ul className="mt-4 space-y-4">
+                    {doctors.map((doctor) => (
+                      <li key={doctor.id} className="flex items-center gap-4">
+                        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sand text-sm" aria-hidden>
+                          {initials(doctor.full_name)}
+                        </span>
+                        <div>
+                          <p className="text-[1.1rem] leading-tight tracking-[-0.03em]"><bdi>{doctor.full_name}</bdi></p>
+                          <p className="mt-1 text-xs text-muted">
+                            <bdi>{doctor.specialty}</bdi> · {doctor.years_experience} {t.years}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null}
+            </Reveal>
+          </div>
+          <div className="lg:col-span-5">
+            <ParallaxImage src="/images/hairline.jpg" alt={t.statementAlt} sizes="(min-width: 1024px) 40vw, 100vw" className="aspect-[4/5] w-full lg:sticky lg:top-28" />
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Accordion({ id, items, initial = null }: { id: string; items: { head: string; tag?: string; body: string }[]; initial?: number | null }) {
+  const [openIndex, setOpenIndex] = useState<number | null>(initial);
+  return (
+    <div>
+      {items.map((item, index) => {
+        const on = openIndex === index;
+        return (
+          <div key={item.head} className="border-b border-ink/30 first:border-t">
+            <h3>
+              <button
+                type="button"
+                id={`${id}-trigger-${index}`}
+                aria-expanded={on}
+                aria-controls={`${id}-panel-${index}`}
+                onClick={() => setOpenIndex(on ? null : index)}
+                className="flex w-full items-start gap-6 py-6 text-start"
+              >
+                {item.tag ? <span className="eyebrow w-20 shrink-0 pt-2 text-muted">{item.tag}</span> : null}
+                <span className="flex-1 text-[1.25rem] leading-[1.3] tracking-[-0.03em] sm:text-[1.45rem]">{item.head}</span>
+                <span className="plus-mark mt-1 !h-5 !w-5 shrink-0" data-open={on} />
+              </button>
+            </h3>
+            <div
+              id={`${id}-panel-${index}`}
+              role="region"
+              aria-labelledby={`${id}-trigger-${index}`}
+              className={cn(
+                "grid transition-[grid-template-rows,opacity] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]",
+                on ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
+              )}
+            >
+              <div className="overflow-hidden" inert={!on}>
+                <p className={cn("max-w-2xl pb-7 pe-10 text-[0.95rem] leading-[1.7] text-ink/75", item.tag && "sm:ms-[6.5rem]")}>{item.body}</p>
+              </div>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function JourneySection({ d, lang, today }: { d: Dictionary; lang: Lang; today: string }) {
+  const t = landing[lang];
+  return (
+    <section id="journey" className="scroll-mt-20 bg-cream">
+      <div className={cn(WRAP, "grid gap-12 pb-24 md:pb-36 lg:grid-cols-12 lg:gap-10")}>
+        <div className="lg:col-span-4">
+          <RevealLines className="display-title" lines={[t.journeyTitle]} />
+          <Reveal delay={120}>
+            <p className="mt-5 max-w-sm text-sm leading-[1.7] text-muted">{d.timeline.lead}</p>
+          </Reveal>
+        </div>
+        <div className="lg:col-span-7 lg:col-start-6">
+          <Accordion
+            id="journey"
+            initial={0}
+            items={d.timeline.stages.map((stage, index) => ({ head: stage.title, tag: d.timeline.months[index], body: stage.body }))}
+          />
+          <RecoveryTracker lang={lang} plan={d.admin.docPage.postOp.items} today={today} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function FaqSection({ lang }: { lang: Lang }) {
+  const t = landing[lang];
+  return (
+    <section id="faq" className="scroll-mt-20 bg-cream">
+      <div className={cn(WRAP, "grid gap-12 pb-24 md:pb-36 lg:grid-cols-12 lg:gap-10")}>
+        <div className="lg:col-span-4">
+          <RevealLines className="display-title" lines={[t.faqTitle]} />
+          <Reveal delay={120}>
+            <p className="mt-5 max-w-sm text-sm leading-[1.7] text-muted">{t.faqIntro}</p>
+            <a href={TEL} className="circle-link mt-7">
+              <span className="circle"><Phone size={13} strokeWidth={1.5} /></span>
+              <span dir="ltr">{CLINIC_PHONE}</span>
+            </a>
+          </Reveal>
+        </div>
+        <div className="lg:col-span-7 lg:col-start-6">
+          <Accordion
+            id="faq"
+            initial={0}
+            items={[
+              ...t.faq.map((item) => ({ head: item.q, body: item.a })),
+              { head: t.photosTitle, body: `${t.photosLead} ${t.photos.join(lang === "ar" ? "، " : ", ")}.` },
+            ]}
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ClosingSection({ lang }: { lang: Lang }) {
+  const t = landing[lang];
+  const { openBooking } = useBooking();
+  return (
+    <section className="bg-cream">
+      <div className={cn(WRAP, "pb-10 md:pb-14")}>
+        <div className="flex flex-col gap-8 rounded-[4px] bg-sand/70 p-8 md:flex-row md:items-end md:justify-between md:p-14">
+          <div>
+            <p className="eyebrow text-muted">{t.readyEyebrow}</p>
+            <RevealLines className="mt-4 text-[clamp(2.4rem,4.6vw,4rem)] leading-[0.95] tracking-[-0.045em]" lines={toLines(t.closingLines)} />
+          </div>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" onClick={openBooking} className="btn btn-dark">
+              {t.book}
+              <ArrowUpRight size={15} strokeWidth={1.6} className="rtl:-scale-x-100" />
+            </button>
+            <a href="#track" className="btn btn-outline">
+              {t.track.title}
+              <ArrowRight size={15} strokeWidth={1.6} className="rtl:rotate-180" />
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function SiteFooter({ lang, whatsapp }: { lang: Lang; whatsapp: string | null }) {
+  const t = landing[lang];
+  const link = "transition-opacity hover:opacity-60";
+  return (
+    <footer className="relative bg-cream">
+      <div
+        aria-hidden
+        className="bg-gold h-24 md:h-40"
+        style={{ clipPath: lang === "ar" ? "polygon(0 0, 100% 100%, 0 100%)" : "polygon(0 100%, 100% 0, 100% 100%)" }}
+      />
+      <div className="grain bg-gold relative isolate -mt-px">
+        <div className={cn(WRAP, "relative z-10 pb-8 pt-10")}>
+          <div className="grid gap-10 pb-16 md:grid-cols-12 md:gap-8">
+            <div className="md:col-span-4">
+              <BrandMark sub={t.brandSub} />
+              <p className="mt-6 max-w-[18rem] text-xs leading-[1.6]">{t.copyright}</p>
+            </div>
+            <nav aria-label={t.footerPages} className="md:col-span-2">
+              <p className="eyebrow">{t.footerPages}</p>
+              <ul className="mt-5 space-y-2 text-xs">
+                {t.nav.map((item) => (
+                  <li key={item.href}><a href={item.href} className={link}>{item.label}</a></li>
+                ))}
+                <li><a href="#track" className={link}>{t.track.title}</a></li>
+                <li><a href="/admin" className={link}>{t.clinic}</a></li>
+                <li><LanguageSwitch lang={lang} className="!text-xs" /></li>
+              </ul>
+            </nav>
+            <div className="md:col-span-3">
+              <p className="eyebrow">{t.footerHours}</p>
+              <dl className="mt-5 space-y-2 text-xs">
+                {t.hours.map(([days, hours]) => (
+                  <div key={days} className="flex gap-6">
+                    <dt className="w-32 shrink-0">{days}</dt>
+                    <dd className="tabular-nums">{hours}</dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+            <div className="md:col-span-3">
+              <p className="eyebrow">{t.footerContact}</p>
+              <address className="mt-5 space-y-2 text-xs not-italic leading-[1.7]">
+                <p>
+                  {t.brand}
+                  <br />
+                  {t.address[0]}
+                  <br />
+                  {t.address[1]}
+                </p>
+                <p>
+                  <a href={TEL} dir="ltr" className={link}>{CLINIC_PHONE}</a>
+                  <br />
+                  <a href={`mailto:${CLINIC_EMAIL}`} className={link}>{CLINIC_EMAIL}</a>
+                  {whatsapp ? (
+                    <>
+                      <br />
+                      <a href={whatsapp} target="_blank" rel="noreferrer" className={link}>{t.whatsapp}</a>
+                    </>
+                  ) : null}
+                </p>
+              </address>
+            </div>
+          </div>
+          <div className="flex flex-col gap-2 border-t border-ink/60 pt-5 text-[0.6875rem] uppercase sm:flex-row sm:items-center sm:justify-between">
+            <p>{t.footerLeft}</p>
+            <p>{t.footerRight}</p>
+          </div>
+        </div>
+      </div>
+    </footer>
+  );
+}

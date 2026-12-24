@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
-import { todayISO } from "@/lib/format";
+import { isAdminLocked } from "@/lib/adminAuth";
+import { clinicNow } from "@/lib/clinic";
 import { getDictionary } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
 
@@ -12,11 +13,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: d.admin.metaTitle,
     description: d.admin.metaDescription,
+    robots: { index: false, follow: false },
   };
 }
 
 export default async function AdminPage() {
   const lang = await getLang();
   const d = getDictionary(lang);
-  return <AdminDashboard d={d} lang={lang} today={todayISO()} />;
+  return <AdminDashboard d={d} lang={lang} today={clinicNow().date} locked={isAdminLocked()} />;
 }

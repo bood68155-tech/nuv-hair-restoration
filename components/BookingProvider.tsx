@@ -28,6 +28,9 @@ interface BookingContextValue {
   packageSlug: string | null;
   estimate: GraftEstimate | null;
   slotRequest: SlotRequest | null;
+  bookingOpen: boolean;
+  openBooking: () => void;
+  closeBooking: () => void;
   requestSlot: (request: SlotRequest) => void;
   toggleZone: (zone: SelectableZone) => void;
   setZones: (zones: SelectableZone[]) => void;
@@ -48,7 +51,14 @@ export function BookingProvider({ children }: { children: ReactNode }) {
 
   const [slotRequest, setSlotRequest] = useState<SlotRequest | null>(null);
 
-  const requestSlot = useCallback((request: SlotRequest) => setSlotRequest({ ...request }), []);
+  const [bookingOpen, setBookingOpen] = useState(false);
+
+  const openBooking = useCallback(() => setBookingOpen(true), []);
+  const closeBooking = useCallback(() => setBookingOpen(false), []);
+  const requestSlot = useCallback((request: SlotRequest) => {
+    setSlotRequest({ ...request });
+    setBookingOpen(true);
+  }, []);
 
   const toggleZone = useCallback((zone: SelectableZone) => {
     setZonesState((current) =>
@@ -88,6 +98,9 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       packageSlug,
       estimate,
       slotRequest,
+      bookingOpen,
+      openBooking,
+      closeBooking,
       requestSlot,
       toggleZone,
       setZones: setZonesState,
@@ -97,7 +110,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       applyDraft,
       reset,
     }),
-    [zones, norwoodStage, technique, packageSlug, estimate, slotRequest, requestSlot, toggleZone, selectPackage, applyDraft, reset],
+    [zones, norwoodStage, technique, packageSlug, estimate, slotRequest, bookingOpen, openBooking, closeBooking, requestSlot, toggleZone, selectPackage, applyDraft, reset],
   );
 
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;

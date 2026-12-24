@@ -15,7 +15,7 @@ export interface ClinicNow {
 
 /** Current date and minute of the day where the clinic is, not where the server runs. */
 export function clinicNow(now: Date = new Date()): ClinicNow {
-  const timeZone = process.env.CLINIC_TIME_ZONE?.trim() || "Asia/Riyadh";
+  const timeZone = process.env.CLINIC_TIME_ZONE?.trim() || "Asia/Gaza";
   const parts = Object.fromEntries(
     new Intl.DateTimeFormat("en-CA", {
       timeZone,
@@ -42,6 +42,10 @@ export function isWorkingDay(isoDate: string): boolean {
 export function isClinicOpen({ date, minutes }: ClinicNow): boolean {
   return isWorkingDay(date) && minutes >= OPEN_MINUTES && minutes < CLOSE_MINUTES;
 }
+
+/** Public contact details, the same as on the NUV Aesthetics site. */
+export const CLINIC_PHONE = "+970 599 608 181";
+export const CLINIC_EMAIL = "bood68155@gmail.com";
 
 /** wa.me link, or null until the clinic sets WHATSAPP_NUMBER. */
 export function whatsappUrl(message: string): string | null {

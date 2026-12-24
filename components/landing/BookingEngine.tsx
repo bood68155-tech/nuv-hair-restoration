@@ -15,7 +15,6 @@ import {
 } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { Ltr } from "@/components/Ltr";
-import { SectionIntro } from "@/components/SectionIntro";
 import { DateInput } from "@/components/DateInput";
 import { formatDate, formatDuration, formatNumber, formatUsd } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
@@ -404,15 +403,18 @@ export function BookingEngine({
   const totalEstimateText = estimate ? costRangeText(estimate.min_cost_usd, estimate.max_cost_usd) : "—";
 
   return (
-    <section id="book" ref={sectionRef} className="section">
-      <div className="shell">
-        <SectionIntro label={b.eyebrow} title={b.title} lead={b.lead} />
+    <section id="book" ref={sectionRef} aria-labelledby="booking-title">
+      <div className="p-4 sm:p-7">
+        <h2 id="booking-title" className="display-title max-w-2xl">
+          {b.title}
+        </h2>
+        <p className="mt-3 max-w-2xl text-sm leading-[1.7] text-muted">{b.lead}</p>
 
-        <div className="mt-14 grid gap-px border border-line bg-line lg:mt-20 lg:grid-cols-12" data-reveal>
+        <div className="mt-6 grid gap-px overflow-hidden rounded-[6px] border border-line bg-line lg:grid-cols-12">
           {/* ------------------------------ Main panel ------------------------------ */}
           <div className={`bg-surface p-6 sm:p-9 lg:p-12 ${success ? "lg:col-span-12" : "lg:col-span-7"}`}>
             {success ? (
-              <div className="rise flex min-h-[28rem] flex-col justify-center py-4">
+              <div className="flex min-h-[28rem] flex-col justify-center py-4">
                 <span className="flex h-12 w-12 items-center justify-center bg-ink text-canvas">
                   <CircleCheck size={24} strokeWidth={1.5} />
                 </span>

@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { ZONE_INDEX, fringe, isLost, zoneAt } from "@/lib/scalpPattern";
 import type { NorwoodStage, SelectableZone } from "@/types/clinic";
@@ -14,12 +16,12 @@ export interface ScalpScene {
 }
 
 const SEGMENTS = 6;
-const TARGET = new THREE.Vector3(0, 0.02, -0.06);
+const TARGET = new THREE.Vector3(0, -0.08, -0.06);
 const VIEWS: Record<ScalpView, [number, number, number]> = {
-  front: [1.9, 2.0, 6.1],
-  side: [6.4, 1.1, 0.9],
-  top: [0.5, 6.4, 2.0],
-  back: [-1.7, 3.9, -5.2],
+  front: [-2.1, 1.5, 7.9],
+  side: [-7.9, 1.2, 1.6],
+  top: [-0.4, 7.4, 3.7],
+  back: [-2.1, 4.6, -6.6],
 };
 
 /** Usual growth after a session: stubble, shedding, regrowth from month 3, full length near 12. */
@@ -50,29 +52,36 @@ interface Roots {
   position: Float32Array;
   normal: Float32Array;
   direction: Float32Array;
-  /** length, random */
+  /** length, random, lift */
   shape: Float32Array;
 }
 
-/** Scatter hair roots evenly over the scalp and comb them back. */
-function scatterRoots(geometry: THREE.BufferGeometry, wanted: number): Roots {
+const SKULL = new THREE.Vector3(0, 0.36, -0.14);
+
+/** Outward direction of the skull, treated as an ellipsoid so strands never see mesh noise. */
+function outward(p: THREE.Vector3, target: THREE.Vector3): THREE.Vector3 {
+  target.copy(p).sub(SKULL);
+  return target.set(target.x / 0.593, target.y / 0.74, target.z / 0.903).normalize();
+}
+
+/** Scatter hair roots evenly over the scalp mesh and comb them to the side and back. */
+function scatterRoots(scalp: THREE.Mesh, wanted: number): Roots {
   const rand = seeded(7);
-  const pos = geometry.attributes.position;
-  const index = geometry.index!;
+  const pos = scalp.geometry.attributes.position;
+  const index = scalp.geometry.index!;
+  const corner = (i: number, target: THREE.Vector3) =>
+    target.fromBufferAttribute(pos, index.getX(i)).applyMatrix4(scalp.matrixWorld);
   const [a, b, c] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-  const centre = new THREE.Vector3();
 
   const triangles: number[] = [];
   const areas: number[] = [];
   let total = 0;
   for (let i = 0; i < index.count; i += 3) {
-    a.fromBufferAttribute(pos, index.getX(i));
-    b.fromBufferAttribute(pos, index.getX(i + 1));
-    c.fromBufferAttribute(pos, index.getX(i + 2));
-    centre.copy(a).add(b).add(c).divideScalar(3);
-    if (fringe(centre.x, centre.y, centre.z) < -0.03) continue;
-    if (Math.abs(centre.x) > 0.7 && centre.y < 0.17) continue; // ears
-    total += b.clone().sub(a).cross(c.clone().sub(a)).length();
+    corner(i, a);
+    corner(i + 1, b);
+    corner(i + 2, c);
+    if (fringe((a.x + b.x + c.x) / 3, (a.y + b.y + c.y) / 3, (a.z + b.z + c.z) / 3) < -0.04) continue;
+    total += b.sub(a).cross(c.sub(a)).length();
     triangles.push(i);
     areas.push(total);
   }
@@ -82,12 +91,13 @@ function scatterRoots(geometry: THREE.BufferGeometry, wanted: number): Roots {
     position: new Float32Array(wanted * 3),
     normal: new Float32Array(wanted * 3),
     direction: new Float32Array(wanted * 3),
-    shape: new Float32Array(wanted * 2),
+    shape: new Float32Array(wanted * 3),
   };
-  const skull = new THREE.Vector3(0, 0.36, -0.14);
   const p = new THREE.Vector3();
   const n = new THREE.Vector3();
   const dir = new THREE.Vector3();
+  const down = new THREE.Vector3();
+  const clamp = THREE.MathUtils.clamp;
 
   for (let k = 0; k < wanted; k += 1) {
     const pick = rand() * total;
@@ -102,28 +112,33 @@ function scatterRoots(geometry: THREE.BufferGeometry, wanted: number): Roots {
     let u = rand();
     let v = rand();
     if (u + v > 1) [u, v] = [1 - u, 1 - v];
-    a.fromBufferAttribute(pos, index.getX(i));
-    b.fromBufferAttribute(pos, index.getX(i + 1));
-    c.fromBufferAttribute(pos, index.getX(i + 2));
+    corner(i, a);
+    corner(i + 1, b);
+    corner(i + 2, c);
     p.copy(a).addScaledVector(b.sub(a), u).addScaledVector(c.sub(a), v);
 
-    const edge = fringe(p.x, p.y, p.z) + (rand() - 0.5) * 0.03;
-    if (edge < 0) continue;
+    const edge = fringe(p.x, p.y, p.z) + (rand() - 0.5) * 0.04;
+    if (edge < 0 || (Math.abs(p.x) > 0.8 && p.y < 0.12)) continue;
 
-    n.copy(p).sub(skull).normalize();
-    dir.set(p.x * 0.35 + 0.06, -0.1 - 0.9 * Math.max(0, 0.75 - p.y), -1);
+    outward(p, n);
+    const top = clamp((p.y - 0.45) / 0.35, 0, 1);
+    dir.set(0.75, 1.1 * clamp((p.z - 0.1) / 0.6, 0, 1), -0.75).multiplyScalar(top);
+    down.set(0, -1, p.z > -0.1 ? -0.75 : -0.35).multiplyScalar(1 - top);
+    dir.add(down);
     dir.addScaledVector(n, -dir.dot(n)).normalize();
-    dir.x += (rand() - 0.5) * 0.28;
-    dir.y += (rand() - 0.5) * 0.28;
-    dir.normalize();
+    // Neighbouring hairs lean together in soft locks.
+    const lock = Math.sin(p.x * 31 + p.y * 17 + p.z * 23) + Math.sin(-p.x * 19 + p.y * 29 + p.z * 37);
+    down.crossVectors(n, dir);
+    dir.addScaledVector(down, lock * 0.09 + (rand() - 0.5) * 0.3).normalize();
 
     const j = roots.count;
     roots.count += 1;
     p.toArray(roots.position, j * 3);
     n.toArray(roots.normal, j * 3);
     dir.toArray(roots.direction, j * 3);
-    roots.shape[j * 2] = 0.34 * (0.5 + 0.5 * Math.min(1, edge / 0.25)) * (0.75 + 0.35 * rand());
-    roots.shape[j * 2 + 1] = rand();
+    roots.shape[j * 3] = 0.42 * (0.42 + 0.58 * top) * (0.45 + 0.55 * Math.min(1, edge / 0.2)) * (0.74 + 0.36 * rand());
+    roots.shape[j * 3 + 1] = rand();
+    roots.shape[j * 3 + 2] = 0.1 + 0.4 * top * clamp((p.z + 0.4) / 1, 0, 1);
   }
   return roots;
 }
@@ -147,7 +162,7 @@ function strandGeometry(): THREE.InstancedBufferGeometry {
 
 const HAIR_VERTEX = /* glsl */ `
   attribute vec3 aRoot, aNormal, aDir;
-  attribute vec2 aShape;
+  attribute vec3 aShape;
   attribute float aFrom, aTo;
   uniform float uMix, uGrow, uWidth;
   varying vec3 vTangent, vView, vNormalW;
@@ -159,7 +174,7 @@ const HAIR_VERTEX = /* glsl */ `
     return state;
   }
   vec3 along(float s) {
-    return aRoot + aDir * s + aNormal * (0.17 * s - s * s * 0.72 + 0.004 + 0.016 * aShape.y * smoothstep(0.0, 0.1, s));
+    return aRoot + aDir * s + aNormal * (aShape.z * s - s * s * (0.55 + aShape.z * 0.75) + 0.004 + 0.016 * aShape.y * smoothstep(0.0, 0.1, s));
   }
   void main() {
     float scale = mix(grown(aFrom), grown(aTo), uMix);
@@ -193,7 +208,7 @@ const HAIR_FRAGMENT = /* glsl */ `
     vec3 t = normalize(vTangent + vNormalW * (vRand - 0.5) * 0.22);
     vec3 h = normalize(light + normalize(vView));
     float wrap = 0.35 + 0.65 * max(0.0, dot(vNormalW, light) * 0.6 + 0.4);
-    vec3 base = mix(vec3(0.030, 0.017, 0.011), vec3(0.085, 0.046, 0.027), vRand);
+    vec3 base = mix(vec3(0.034, 0.020, 0.012), vec3(0.105, 0.060, 0.034), vRand);
     base = mix(base, base * vec3(1.55, 1.2, 1.0), vGraft * 0.5);
     vec3 color = base * wrap * (0.45 + 0.55 * smoothstep(0.0, 0.5, vT));
     color += vec3(0.30, 0.20, 0.13) * lobe(t, h, 42.0) * wrap * (0.35 + 0.4 * vRand);
@@ -226,7 +241,7 @@ const DOT_FRAGMENT = /* glsl */ `
     float d = length(gl_PointCoord - 0.5);
     float a = vAlpha * smoothstep(0.5, 0.38, d);
     if (a < 0.01) discard;
-    gl_FragColor = vec4(mix(vec3(0.20, 0.13, 0.09), vec3(0.50, 0.10, 0.035), vPlanned), a);
+    gl_FragColor = vec4(mix(vec3(0.16, 0.09, 0.06), vec3(0.012, 0.075, 0.045), vPlanned), a);
     #include <colorspace_fragment>
   }
 `;
@@ -239,33 +254,53 @@ export async function createScalpScene(host: HTMLElement, onZone: (zone: Selecta
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(24, 1, 0.1, 40);
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xcdbba6, 1.7));
-  const key = new THREE.DirectionalLight(0xfff0dd, 2.5);
-  key.position.set(-3, 4, 3.4);
-  const rim = new THREE.DirectionalLight(0xdfe8ff, 0.9);
-  rim.position.set(4, 1.5, -3);
-  scene.add(key, rim);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const environment = pmrem.fromScene(room, 0.04);
+  room.dispose();
+  pmrem.dispose();
+  scene.environment = environment.texture;
+  scene.environmentIntensity = 0.42;
+  scene.add(new THREE.HemisphereLight(0xfffaf2, 0xb9c4b6, 0.7));
+  const key = new THREE.DirectionalLight(0xfff3e4, 1.9);
+  key.position.set(-3.2, 4.2, 5);
+  const fill = new THREE.DirectionalLight(0xf2f5ef, 0.55);
+  fill.position.set(4.6, 1.2, 3.4);
+  const rim = new THREE.DirectionalLight(0xffeedd, 1.1);
+  rim.position.set(2.4, 3, -4.8);
+  scene.add(key, fill, rim);
 
   let gltf;
   try {
-    gltf = await new GLTFLoader().loadAsync("/models/scalp.glb");
+    gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/models/scalp.glb");
   } catch (error) {
+    environment.dispose();
     renderer.dispose();
     throw error;
   }
-  let source: THREE.Mesh | null = null;
-  gltf.scene.traverse((child) => {
-    if (child instanceof THREE.Mesh) source = child;
+  const model = gltf.scene;
+  model.updateMatrixWorld(true);
+  let scalp: THREE.Mesh | null = null;
+  model.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const source = child.material as THREE.MeshStandardMaterial;
+    const skin = child.name === "Scalp";
+    child.material = new THREE.MeshStandardMaterial({
+      map: source.map ?? null,
+      color: source.map || skin ? 0xffffff : source.color,
+      vertexColors: skin,
+      roughness: 0.6,
+      side: skin ? THREE.FrontSide : THREE.DoubleSide,
+    });
+    source.dispose();
+    if (skin) scalp = child;
   });
-  if (!source) throw new Error("scalp.glb has no mesh");
-  const head = new THREE.Mesh(
-    (source as THREE.Mesh).geometry,
-    new THREE.MeshStandardMaterial({ color: 0xe6d9c9, roughness: 0.72 }),
-  );
-  scene.add(head);
+  if (!scalp) throw new Error("scalp.glb has no Scalp mesh");
+  const head: THREE.Mesh = scalp;
+  scene.add(model);
 
   const small = host.clientWidth < 600;
-  const roots = scatterRoots(head.geometry, small ? 15000 : 26000);
+  const roots = scatterRoots(head, small ? 24000 : 42000);
   const { count } = roots;
   const from = new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1);
   const to = new THREE.InstancedBufferAttribute(new Float32Array(count).fill(1), 1);
@@ -275,7 +310,7 @@ export async function createScalpScene(host: HTMLElement, onZone: (zone: Selecta
   strands.setAttribute("aRoot", new THREE.InstancedBufferAttribute(roots.position, 3));
   strands.setAttribute("aNormal", new THREE.InstancedBufferAttribute(roots.normal, 3));
   strands.setAttribute("aDir", new THREE.InstancedBufferAttribute(roots.direction, 3));
-  strands.setAttribute("aShape", new THREE.InstancedBufferAttribute(roots.shape, 2));
+  strands.setAttribute("aShape", new THREE.InstancedBufferAttribute(roots.shape, 3));
   strands.setAttribute("aFrom", from);
   strands.setAttribute("aTo", to);
   const mixUniform = { value: 1 };
@@ -283,7 +318,7 @@ export async function createScalpScene(host: HTMLElement, onZone: (zone: Selecta
     vertexShader: HAIR_VERTEX,
     fragmentShader: HAIR_FRAGMENT,
     side: THREE.DoubleSide,
-    uniforms: { uMix: mixUniform, uGrow: { value: 0 }, uWidth: { value: small ? 0.0052 : 0.004 } },
+    uniforms: { uMix: mixUniform, uGrow: { value: 0 }, uWidth: { value: small ? 0.0044 : 0.0033 } },
   });
   const hair = new THREE.Mesh(strands, hairMaterial);
   hair.frustumCulled = false;
@@ -294,7 +329,7 @@ export async function createScalpScene(host: HTMLElement, onZone: (zone: Selecta
   const dotFrom = new THREE.BufferAttribute(new Float32Array(count).fill(1), 1);
   const dotTo = new THREE.BufferAttribute(new Float32Array(count).fill(1), 1);
   const show = new Float32Array(count);
-  for (let i = 0; i < count; i += small ? 3 : 5) show[i] = 1;
+  for (let i = 0; i < count; i += small ? 5 : 8) show[i] = 1;
   dots.setAttribute("position", new THREE.BufferAttribute(roots.position, 3));
   dots.setAttribute("aNormal", new THREE.BufferAttribute(roots.normal, 3));
   dots.setAttribute("aFrom", dotFrom);
@@ -383,7 +418,7 @@ export async function createScalpScene(host: HTMLElement, onZone: (zone: Selecta
     if (!w || !h) return;
     renderer.setSize(w, h);
     camera.aspect = w / h;
-    camera.fov = w / h < 0.95 ? 28 : 24;
+    camera.fov = w / h < 0.8 ? 26 : 23;
     camera.updateProjectionMatrix();
     dotMaterial.uniforms.uSize.value = h * renderer.getPixelRatio() * 0.05;
     wake();
@@ -422,7 +457,7 @@ export async function createScalpScene(host: HTMLElement, onZone: (zone: Selecta
         const [x, y, z] = roots.position.subarray(i * 3, i * 3 + 3);
         const zone = zoneAt(x, y, z);
         const chosen = zone !== null && selected.has(ZONE_INDEX[zone]);
-        const r = roots.shape[i * 2 + 1];
+        const r = roots.shape[i * 3 + 1];
         // A chosen zone with little loss at this stage still shows some thinning to fill.
         const lost = isLost(stage, x, y, z, r) || (chosen && r < 0.3);
         to.array[i] = lost ? (chosen ? 2 : 0) : 1;
@@ -451,8 +486,14 @@ export async function createScalpScene(host: HTMLElement, onZone: (zone: Selecta
       controls.dispose();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointerup", onUp);
-      head.geometry.dispose();
-      head.material.dispose();
+      model.traverse((child) => {
+        if (!(child instanceof THREE.Mesh)) return;
+        child.geometry.dispose();
+        const material = child.material as THREE.MeshStandardMaterial;
+        material.map?.dispose();
+        material.dispose();
+      });
+      environment.dispose();
       strands.dispose();
       hairMaterial.dispose();
       dots.dispose();

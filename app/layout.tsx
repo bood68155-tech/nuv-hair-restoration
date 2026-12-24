@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import "@fontsource-variable/alexandria";
-import "@fontsource-variable/inter";
+import "@fontsource-variable/inter-tight";
+import "@fontsource-variable/readex-pro";
 import "./globals.css";
 import { DIR, getDictionary } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
@@ -25,7 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#ffffff",
+  themeColor: "#e8eae0",
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

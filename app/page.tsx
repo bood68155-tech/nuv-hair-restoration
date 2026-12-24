@@ -1,20 +1,26 @@
 import { BookingProvider } from "@/components/BookingProvider";
-import { ScrollReveal } from "@/components/ScrollReveal";
-import { AboutPhilosophy } from "@/components/landing/AboutPhilosophy";
+import { BookingDialog } from "@/components/landing/BookingDialog";
 import { BookingEngine } from "@/components/landing/BookingEngine";
-import { GraftCalculator } from "@/components/landing/GraftCalculator";
-import { Hero } from "@/components/landing/Hero";
-import { PackagesSection } from "@/components/landing/PackagesSection";
-import { QuestionsSection } from "@/components/landing/QuestionsSection";
-import { RecoveryTimeline } from "@/components/landing/RecoveryTimeline";
-import { SiteFooter } from "@/components/landing/SiteFooter";
+import {
+  ApproachSection,
+  ClosingSection,
+  FaqSection,
+  FocusSection,
+  HeroSection,
+  IntroSection,
+  JourneySection,
+  SiteFooter,
+  StatementSection,
+} from "@/components/landing/HomeSections";
+import { SmoothScroll } from "@/components/landing/Motion";
+import { ResultsSection } from "@/components/landing/ResultsSection";
 import { SiteHeader } from "@/components/landing/SiteHeader";
-import { TeamSection } from "@/components/landing/TeamSection";
+import { StudioSection } from "@/components/landing/StudioSection";
+import { TechniquesSection } from "@/components/landing/TechniquesSection";
 import { TrackRequest } from "@/components/landing/TrackRequest";
 import { getNextSlot } from "@/lib/availability";
 import { clinicNow, isClinicOpen, whatsappUrl } from "@/lib/clinic";
 import { getActiveDoctors, getActivePackages } from "@/lib/data";
-import { todayISO } from "@/lib/format";
 import { getDictionary } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
 import { getLang } from "@/lib/lang";
@@ -24,29 +30,39 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   const lang = await getLang();
   const d = getDictionary(lang);
-
-  // Packages come from Neon with a graceful mock fallback; doctors feed the booking form.
+  const t = landing[lang];
   const [{ packages, fallback }, doctors] = await Promise.all([getActivePackages(), getActiveDoctors()]);
   const now = clinicNow();
   const next = await getNextSlot(doctors, now);
-  const today = todayISO();
 
   return (
     <BookingProvider>
-      <ScrollReveal />
-      <SiteHeader d={d} lang={lang} />
-      <main>
-        <Hero d={d} lang={lang} open={isClinicOpen(now)} next={next} />
-        <AboutPhilosophy d={d} lang={lang} />
-        <PackagesSection d={d} lang={lang} packages={packages} fallback={fallback} />
-        <GraftCalculator d={d} lang={lang} />
-        <RecoveryTimeline d={d} lang={lang} today={today} />
-        <TeamSection lang={lang} doctors={doctors} />
-        <QuestionsSection lang={lang} />
-        <BookingEngine d={d} lang={lang} packages={packages} doctors={doctors} minDate={today} />
+      <SmoothScroll />
+      <a
+        href="#main"
+        className="fixed start-4 top-3 z-[120] -translate-y-24 rounded-full bg-ink px-4 py-2 text-xs font-medium text-cream transition-transform focus:translate-y-0"
+      >
+        {t.skip}
+      </a>
+      <SiteHeader lang={lang} />
+      <main id="main" className="overflow-x-clip">
+        <HeroSection lang={lang} open={isClinicOpen(now)} next={next} />
+        <IntroSection lang={lang} />
+        <FocusSection lang={lang} />
+        <ApproachSection lang={lang} />
+        <TechniquesSection d={d} lang={lang} packages={packages} fallback={fallback} />
+        <StatementSection lang={lang} doctors={doctors} />
+        <ResultsSection lang={lang} />
+        <StudioSection d={d} lang={lang} />
+        <JourneySection d={d} lang={lang} today={now.date} />
+        <FaqSection lang={lang} />
+        <ClosingSection lang={lang} />
         <TrackRequest d={d} lang={lang} />
       </main>
-      <SiteFooter d={d} lang={lang} whatsapp={whatsappUrl(landing[lang].whatsappMessage)} />
+      <SiteFooter lang={lang} whatsapp={whatsappUrl(t.whatsappMessage)} />
+      <BookingDialog lang={lang}>
+        <BookingEngine d={d} lang={lang} packages={packages} doctors={doctors} minDate={now.date} />
+      </BookingDialog>
     </BookingProvider>
   );
 }

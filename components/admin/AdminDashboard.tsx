@@ -1,19 +1,37 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { LoaderCircle, RefreshCw } from "lucide-react";
-import { LanguageToggle } from "@/components/LanguageToggle";
+import {
+  ArrowLeft,
+  CalendarDays,
+  FileText,
+  LayoutDashboard,
+  LoaderCircle,
+  LockKeyholeOpen,
+  LogOut,
+  RefreshCw,
+  Stethoscope,
+  Tags,
+  Users,
+  type LucideIcon,
+} from "lucide-react";
+import { BrandMark } from "@/components/landing/shared";
+import { LanguageSwitch } from "@/components/landing/SiteHeader";
 import { AppointmentsTab } from "@/components/admin/AppointmentsTab";
 import { DiagnosticsPanel, type SourceFailure } from "@/components/admin/DiagnosticsPanel";
 import { DoctorsTab } from "@/components/admin/DoctorsTab";
 import { DocumentsTab } from "@/components/admin/DocumentsTab";
+import { OverviewTab, type WorkspaceTab } from "@/components/admin/OverviewTab";
 import { PackagesTab } from "@/components/admin/PackagesTab";
 import { PatientsTab } from "@/components/admin/PatientsTab";
-import { Notice, readError, type NoticeState } from "@/components/admin/ui";
+import { readError, type NoticeState } from "@/components/admin/ui";
 import type { DatabaseHealth } from "@/lib/dbHealth";
-import { formatNumber } from "@/lib/format";
+import { cn } from "@/lib/cn";
+import { formatDate } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
+import { landing } from "@/lib/landing";
+import { workspace } from "@/lib/workspace";
 import type {
   AppointmentRow,
   ConsentDocumentRow,
@@ -22,9 +40,14 @@ import type {
   Patient,
 } from "@/types/clinic";
 
-type TabKey = "appointments" | "patients" | "doctors" | "documents" | "packages";
-
-const TAB_KEYS: TabKey[] = ["appointments", "patients", "doctors", "documents", "packages"];
+const NAV: { key: WorkspaceTab; icon: LucideIcon }[] = [
+  { key: "overview", icon: LayoutDashboard },
+  { key: "appointments", icon: CalendarDays },
+  { key: "patients", icon: Users },
+  { key: "doctors", icon: Stethoscope },
+  { key: "documents", icon: FileText },
+  { key: "packages", icon: Tags },
+];
 
 interface AdminData {
   appointments: AppointmentRow[];
@@ -43,7 +66,6 @@ const EMPTY_DATA: AdminData = {
 };
 
 const SOURCES = ["appointments", "patients", "doctors", "documents", "packages"] as const;
-type SourceKey = (typeof SOURCES)[number];
 
 class SourceError extends Error {
   constructor(
@@ -123,10 +145,11 @@ async function loadAllSources(): Promise<LoadResult> {
   return { data, failures, health };
 }
 
-export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; today: string }) {
+export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang: Lang; today: string; locked: boolean }) {
   const a = d.admin;
+  const w = workspace[lang];
 
-  const [tab, setTab] = useState<TabKey>("appointments");
+  const [tab, setTab] = useState<WorkspaceTab>("overview");
   const [data, setData] = useState<AdminData>(EMPTY_DATA);
   const [health, setHealth] = useState<DatabaseHealth | null>(null);
   const [failures, setFailures] = useState<Record<string, SourceFailure>>({});
@@ -206,136 +229,169 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
   // With no database connection a "0" would look like real zero activity.
   const dataKnown = health?.status === "ok" || health?.status === "empty";
 
-  const kpis = useMemo(() => {
-    const pending = data.appointments.filter((item) => item.status === "pending").length;
-    const confirmed = data.appointments.filter((item) => item.status === "confirmed").length;
-    const grafts = data.appointments
-      .filter((item) => item.status !== "cancelled")
-      .reduce((sum, item) => sum + (item.estimated_max_grafts || 0), 0);
-    const activeDoctors = data.doctors.filter((doc) => doc.is_active).length;
-    const show = (value: number) => (dataKnown ? formatNumber(value) : "—");
-    return [
-      { key: "pending", label: a.kpis.pending, value: show(pending) },
-      { key: "confirmed", label: a.kpis.confirmed, value: show(confirmed) },
-      { key: "grafts", label: a.kpis.grafts, value: show(grafts) },
-      { key: "doctors", label: a.kpis.doctors, value: show(activeDoctors) },
-    ];
-  }, [data, a.kpis, dataKnown]);
+  const pendingCount = data.appointments.filter((item) => item.status === "pending" && item.appointment_date >= today).length;
+  const labelOf = (key: WorkspaceTab) => (key === "overview" ? w.overview : a.tabs[key]);
+
+  function openPatient(patientId: string) {
+    setFocusPatient(patientId);
+    setTab("patients");
+  }
+
+  async function signOut() {
+    await fetch("/api/admin/session", { method: "DELETE" });
+    window.location.assign("/admin/login");
+  }
+
+  const badge = (key: WorkspaceTab, active: boolean) =>
+    key === "appointments" && pendingCount > 0 ? (
+      <span className={cn("rounded-full px-2 py-0.5 text-[0.6875rem] tabular-nums", active ? "bg-cream/20" : "bg-warning/15 text-warning")}>
+        {pendingCount}
+      </span>
+    ) : null;
+
+  const sideLink =
+    "flex w-full items-center gap-2.5 rounded-[6px] px-3.5 py-2.5 text-start text-xs text-muted transition-colors hover:bg-sand hover:text-ink";
 
   return (
-    <div className="flex min-h-dvh flex-col">
-      {/* Admin top bar */}
-      <header className="sticky top-0 z-40 border-b border-line bg-canvas">
-        <div className="shell flex h-16 items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-3" aria-label={d.brand.full}>
-            <span className="font-en text-2xl font-semibold leading-none tracking-[-0.05em]">NUV</span>
-            <span className="hidden border-s border-line ps-3 text-[13px] font-medium sm:block">{a.brand}</span>
-          </Link>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link href="/" className="link-line hidden text-sm text-muted hover:text-ink sm:inline-flex">
-              {a.backToSite}
-            </Link>
-            <LanguageToggle lang={lang} label={d.nav.langLabel} />
-            <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadAll()} disabled={loading}>
-              {loading ? (
-                <LoaderCircle size={14} className="animate-spin" />
-              ) : (
-                <RefreshCw size={14} strokeWidth={1.6} />
-              )}
-              {a.refresh}
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="shell flex-1 py-10 lg:py-14">
-        {/* Heading */}
-        <div className="flex flex-col gap-4">
-          <span className="label-en text-muted">NUV / CLINIC ADMIN</span>
-          <h1 className="display-md mt-1">{a.title}</h1>
-          <p className="max-w-xl text-sm leading-7 text-muted">{a.lead}</p>
-        </div>
-
-        {/* KPI summary bar */}
-        <dl className="mt-9 grid grid-cols-2 border border-line bg-surface lg:grid-cols-4">
-          {kpis.map((kpi, index) => (
-            <div
-              key={kpi.key}
-              className={`border-line px-4 py-6 sm:px-6 lg:py-7 ${
-                index % 2 === 1 ? "border-s" : ""
-              } ${index > 1 ? "border-t lg:border-t-0" : ""} ${index > 0 ? "lg:border-s" : ""}`}
-            >
-              <dt className="text-xs leading-5 text-muted">{kpi.label}</dt>
-              <dd className="font-en mt-2 text-3xl font-medium tracking-tight lg:text-4xl">{kpi.value}</dd>
-            </div>
-          ))}
-        </dl>
-
-        {showDiagnostics ? (
-          <div className="mt-8">
-            <DiagnosticsPanel
-              d={d}
-              lang={lang}
-              health={health}
-              checking={loading}
-              failures={failures}
-              onRefresh={() => void loadAll()}
-              onSeed={() => void seedDemoData()}
-              seeding={seeding}
-              notice={diagNotice}
-            />
-          </div>
-        ) : null}
-
-        {/* Tabs */}
-        <div
-          role="tablist"
-          aria-label={a.title}
-          className="mt-10 flex flex-nowrap gap-x-1 overflow-x-auto border-b border-line"
-        >
-          {TAB_KEYS.map((key) => {
+    <div className="workspace flex min-h-dvh bg-cream">
+      {/* Desktop sidebar */}
+      <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col border-e border-line bg-ivory px-5 py-6 lg:flex">
+        <Link href="/" aria-label={d.brand.full} className="px-2">
+          <BrandMark sub={landing[lang].brandSub} />
+        </Link>
+        <nav className="mt-10 space-y-1" aria-label={a.title}>
+          {NAV.map(({ key, icon: Icon }) => {
             const active = tab === key;
-            const counts: Record<TabKey, number> = {
-              appointments: data.appointments.length,
-              patients: data.patients.length,
-              doctors: data.doctors.length,
-              documents: data.documents.length,
-              packages: data.packages.length,
-            };
             return (
               <button
                 key={key}
                 type="button"
-                role="tab"
-                id={`admin-tab-${key}`}
-                aria-selected={active}
-                aria-controls={`admin-panel-${key}`}
+                aria-current={active ? "page" : undefined}
                 onClick={() => setTab(key)}
-                className={`flex shrink-0 items-center gap-2 border-b-2 px-3 py-3.5 text-sm transition-colors sm:px-4 ${
-                  active
-                    ? "border-ink font-medium text-ink"
-                    : "border-transparent text-muted hover:text-ink"
-                }`}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-[6px] px-3.5 py-3 text-start text-sm transition-colors duration-300",
+                  active ? "bg-ink text-cream" : "text-muted hover:bg-sand hover:text-ink",
+                )}
               >
-                {a.tabs[key]}
-                <span
-                  className={`font-en px-1.5 py-0.5 text-[10px] leading-none ${
-                    active ? "bg-ink text-canvas" : "bg-wash text-muted"
-                  }`}
-                >
-                  {dataKnown ? counts[key] : "—"}
-                </span>
+                <Icon size={17} strokeWidth={1.7} className="shrink-0" />
+                <span className="flex-1">{labelOf(key)}</span>
+                {badge(key, active)}
               </button>
             );
           })}
+        </nav>
+        <div className="mt-auto pt-6">
+          {locked ? (
+            <button type="button" onClick={() => void signOut()} className={sideLink}>
+              <LogOut size={14} strokeWidth={1.8} />
+              {w.signOut}
+            </button>
+          ) : null}
+          <Link href="/" className={sideLink}>
+            <ArrowLeft size={14} strokeWidth={1.8} className="rtl:rotate-180" />
+            {a.backToSite}
+          </Link>
+        </div>
+      </aside>
+
+      <div className="min-w-0 flex-1">
+        {/* Mobile header */}
+        <div className="sticky top-0 z-30 border-b border-line bg-cream lg:hidden">
+          <div className="flex items-center justify-between gap-3 px-5 py-3">
+            <Link href="/" aria-label={d.brand.full}>
+              <BrandMark sub={landing[lang].brandSub} />
+            </Link>
+            {locked ? (
+              <button type="button" onClick={() => void signOut()} aria-label={w.signOut} className="grid h-9 w-9 place-items-center rounded-full border border-line">
+                <LogOut size={14} strokeWidth={1.8} />
+              </button>
+            ) : null}
+          </div>
+          <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-3">
+            {NAV.map(({ key, icon: Icon }) => {
+              const active = tab === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setTab(key)}
+                  className={cn("inline-flex shrink-0 items-center gap-2 rounded-full border px-3.5 py-2 text-xs", active ? "border-ink bg-ink text-cream" : "border-line bg-ivory text-muted")}
+                >
+                  <Icon size={14} strokeWidth={1.8} />
+                  {labelOf(key)}
+                  {badge(key, active)}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        <div className="mt-8" role="tabpanel" id={`admin-panel-${tab}`} aria-labelledby={`admin-tab-${tab}`}>
+        <main className="mx-auto w-full max-w-[1480px] px-5 pb-16 pt-6 sm:px-8 lg:px-10 lg:pb-20 lg:pt-9 xl:px-12">
+          <header className="flex items-center justify-between gap-4 border-b border-line pb-5">
+            <div>
+              <p className="text-sm">
+                <span className="text-muted">{w.workspace} / </span>
+                {labelOf(tab)}
+              </p>
+              <p className="mt-1 text-xs text-muted">{formatDate(today, lang)}</p>
+            </div>
+            <div className="flex items-center gap-4">
+              <LanguageSwitch lang={lang} />
+              <button type="button" className="btn btn-outline btn-sm" onClick={() => void loadAll()} disabled={loading}>
+                {loading ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} strokeWidth={1.6} />}
+                {a.refresh}
+              </button>
+            </div>
+          </header>
+
+          {locked ? null : (
+            <div className="mt-6 flex items-start gap-3 rounded-[6px] border border-warning/30 bg-warning/5 px-5 py-4 text-sm">
+              <LockKeyholeOpen size={16} strokeWidth={1.7} className="mt-0.5 shrink-0 text-warning" />
+              <p>
+                <span className="font-medium">{w.openTitle}</span> <span className="text-ink/75">{w.openBody}</span>
+              </p>
+            </div>
+          )}
+
+          {showDiagnostics ? (
+            <div className="mt-6">
+              <DiagnosticsPanel
+                d={d}
+                lang={lang}
+                health={health}
+                checking={loading}
+                failures={failures}
+                onRefresh={() => void loadAll()}
+                onSeed={() => void seedDemoData()}
+                seeding={seeding}
+                notice={diagNotice}
+              />
+            </div>
+          ) : null}
+
+          <div className="mt-8">
+            {loaded && tab !== "overview" ? (
+              <h1 className="mb-7 text-[2.1rem] leading-[1] tracking-[-0.045em] sm:text-[2.7rem]">{labelOf(tab)}</h1>
+            ) : null}
           {!loaded ? (
             <p className="flex items-center justify-center gap-2 py-20 text-sm text-muted">
               <LoaderCircle size={16} className="animate-spin" />
               {a.loading}
             </p>
+          ) : tab === "overview" ? (
+            <OverviewTab
+              d={d}
+              lang={lang}
+              today={today}
+              known={dataKnown}
+              appointments={data.appointments}
+              patients={data.patients}
+              doctors={data.doctors}
+              onOpenTab={setTab}
+              onOpenPatient={openPatient}
+              reload={loadAll}
+            />
           ) : tab === "appointments" ? (
             <AppointmentsTab
               d={d}
@@ -347,10 +403,7 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
               packages={data.packages}
               documents={data.documents}
               reload={loadAll}
-              onOpenPatient={(patientId) => {
-                setFocusPatient(patientId);
-                setTab("patients");
-              }}
+              onOpenPatient={openPatient}
               emptyAction={
                 health && (health.status === "empty" || health.status === "schema_missing") ? (
                   <button type="button" className="btn btn-primary" onClick={() => void seedDemoData()} disabled={seeding}>
@@ -383,17 +436,9 @@ export function AdminDashboard({ d, lang, today }: { d: Dictionary; lang: Lang; 
           ) : (
             <PackagesTab d={d} lang={lang} packages={data.packages} reload={loadAll} />
           )}
-        </div>
-      </main>
-
-      <footer className="border-t border-line py-6">
-        <div className="shell flex flex-col gap-2 text-xs text-muted sm:flex-row sm:items-center sm:justify-between">
-          <span>{d.footer.rights}</span>
-          <Link href="/" className="link-line w-fit hover:text-ink">
-            {a.backToSite}
-          </Link>
-        </div>
-      </footer>
+          </div>
+        </main>
+      </div>
     </div>
   );
 }
