@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Phone } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
@@ -379,6 +380,10 @@ export function ClosingSection({ lang }: { lang: Lang }) {
               {t.track.title}
               <ArrowRight size={15} strokeWidth={1.6} className="rtl:rotate-180" />
             </a>
+            <Link href="/admin" className="btn btn-outline">
+              {t.clinic}
+              <ArrowRight size={15} strokeWidth={1.6} className="rtl:rotate-180" />
+            </Link>
           </div>
         </div>
       </div>
@@ -410,7 +415,7 @@ export function SiteFooter({ lang, whatsapp }: { lang: Lang; whatsapp: string | 
                   <li key={item.href}><a href={item.href} className={link}>{item.label}</a></li>
                 ))}
                 <li><a href="#track" className={link}>{t.track.title}</a></li>
-                <li><a href="/admin" className={link}>{t.clinic}</a></li>
+                <li><Link href="/admin" className={link}>{t.clinic}</Link></li>
                 <li><LanguageSwitch lang={lang} className="!text-xs" /></li>
               </ul>
             </nav>
