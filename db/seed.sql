@@ -7,38 +7,21 @@
 -- ----------------------------------------------------------------------------
 -- Doctors
 -- ----------------------------------------------------------------------------
+-- Invented profiles; the portraits are stock models (see lib/demoTeam.ts).
 INSERT INTO doctors (full_name, specialty, years_experience, license_number, certifications, bio, avatar_url, is_active)
 VALUES
-  (
-    'د. ليان الحربي',
-    'استشاري جراحة الجلد وزراعة الشعر',
-    14,
-    'SCFHS-2012-4472',
-    '["البورد السعودي في الأمراض الجلدية", "زمالة الجمعية الدولية لجراحة ترميم الشعر (ISHRS)", "اعتماد DHI Sapphire المتقدم"]'::jsonb,
-    'تقود د. ليان فريق هندسة خط الشعر في NUV. تركز على تصميم الخطوط الطبيعية وقراءة اتجاه نمو الشعر قبل أي تدخل جراحي.',
-    NULL,
-    TRUE
-  ),
-  (
-    'د. عمر الشمري',
-    'جراح تجميل وترميم الشعر',
-    11,
-    'SCFHS-2015-2089',
-    '["البورد العربي في الجراحة التجميلية", "عضو الجمعية الدولية لجراحة ترميم الشعر (ISHRS)"]'::jsonb,
-    'متخصص في تقنية FUE Micro والاستخراج الدقيق للبصيلات مع الحفاظ على كثافة المنطقة المانحة على المدى الطويل.',
-    NULL,
-    TRUE
-  ),
-  (
-    'د. سارة العتيبي',
-    'أخصائية أمراض جلدية وعلاجات الترميم',
-    8,
-    'SCFHS-2018-6631',
-    '["البورد السعودي في الأمراض الجلدية", "دبلوم علاجات البلازما والترميم الخلوي"]'::jsonb,
-    'تشرف على برامج PRP Boost وخطط ما بعد العملية، وتتابع مراحل التعافي مع كل مريض حتى الشهر الثاني عشر.',
-    NULL,
-    TRUE
-  )
+  ('د. إيما ليندن', 'زراعة الشعر وتصميم خط الشعر', 14, 'NUV-DEMO-01', '["تصميم خط الشعر","DHI Sapphire","ترميم الصدغين"]'::jsonb,
+   'تقود د. إيما تصميم خط الشعر في نوف، وتقرأ اتجاه النمو قبل أي تدخل.',
+   'https://images.pexels.com/photos/5214958/pexels-photo-5214958.jpeg', TRUE),
+  ('د. لوكاس بيرغ', 'الاستخراج الدقيق وترميم الشعر', 11, 'NUV-DEMO-02', '["FUE Micro","إدارة المنطقة المانحة","تغطية التاج"]'::jsonb,
+   'يركّز د. لوكاس على الاستخراج الدقيق والحفاظ على كثافة المنطقة المانحة.',
+   'https://images.pexels.com/photos/7108250/pexels-photo-7108250.jpeg', TRUE),
+  ('د. صوفي هارتلي', 'علاجات البلازما وتساقط الشعر', 8, 'NUV-DEMO-03', '["PRP Boost","فحص فروة الرأس","متابعة ما بعد العملية"]'::jsonb,
+   'تشرف د. صوفي على برامج البلازما وتتابع التعافي حتى الشهر الثاني عشر.',
+   'https://images.pexels.com/photos/7598696/pexels-photo-7598696.jpeg', TRUE),
+  ('د. آنا فالك', 'زراعة شعر النساء والحواجب', 9, 'NUV-DEMO-04', '["زراعة شعر النساء","الحواجب","الترقق المنتشر"]'::jsonb,
+   'تهتم د. آنا بحالات الترقق لدى النساء وزراعة الحواجب.',
+   'https://images.pexels.com/photos/7108279/pexels-photo-7108279.jpeg', TRUE)
 ON CONFLICT (license_number) DO NOTHING;
 
 -- ----------------------------------------------------------------------------
@@ -108,25 +91,25 @@ SELECT p.id, d.id, k.id, v.selected_zones::jsonb,
        v.estimated_min_grafts, v.estimated_max_grafts,
        v.appointment_date, v.time_slot, v.status, v.booking_source, v.notes
 FROM (VALUES
-  ('+966501234781', 'SCFHS-2012-4472', 'dhi-sapphire', '["hairline","mid-scalp","crown"]', 2000, 3200,
+  ('+966501234781', 'NUV-DEMO-01', 'dhi-sapphire', '["hairline","mid-scalp","crown"]', 2000, 3200,
     (CURRENT_DATE + 2)::date, '10:30', 'pending', 'website',
     'يفضل جلسة صباحية. يحتاج تقييماً للمنطقة المانحة قبل التأكيد.'),
-  ('+966551234782', 'SCFHS-2012-4472', 'dhi-sapphire', '["hairline","mid-scalp","crown"]', 2000, 3200,
+  ('+966551234782', 'NUV-DEMO-01', 'dhi-sapphire', '["hairline","mid-scalp","crown"]', 2000, 3200,
     (CURRENT_DATE + 5)::date, '09:00', 'confirmed', 'ai_assistant',
     'المرحلة الأولى من خطة جلستين. تم تأكيد الموعد هاتفياً.'),
-  ('+966531234783', 'SCFHS-2015-2089', 'fue-micro', '["hairline"]', 600, 1000,
+  ('+966531234783', 'NUV-DEMO-02', 'fue-micro', '["hairline"]', 600, 1000,
     (CURRENT_DATE + 3)::date, '13:30', 'pending', 'website',
     NULL),
-  ('+966591234784', 'SCFHS-2015-2089', 'fue-micro', '["hairline","mid-scalp"]', 1100, 1800,
+  ('+966591234784', 'NUV-DEMO-02', 'fue-micro', '["hairline","mid-scalp"]', 1100, 1800,
     (CURRENT_DATE + 7)::date, '16:30', 'confirmed', 'whatsapp',
     'تم إرسال تعليمات ما قبل العملية عبر واتساب.'),
-  ('+966541234785', 'SCFHS-2018-6631', 'prp-boost', '["crown"]', 0, 0,
+  ('+966541234785', 'NUV-DEMO-03', 'prp-boost', '["crown"]', 0, 0,
     (CURRENT_DATE - 4)::date, '12:00', 'completed', 'website',
     'الجلسة الأولى من برنامج تحفيز البصيلات.'),
-  ('+966561234786', 'SCFHS-2018-6631', 'prp-boost', '["hairline"]', 0, 0,
+  ('+966561234786', 'NUV-DEMO-03', 'prp-boost', '["hairline"]', 0, 0,
     (CURRENT_DATE + 1)::date, '15:00', 'confirmed', 'ai_assistant',
     'متابعة بعد 6 أسابيع.'),
-  ('+966501234781', 'SCFHS-2015-2089', 'dhi-sapphire', '["mid-scalp"]', 700, 1100,
+  ('+966501234781', 'NUV-DEMO-02', 'dhi-sapphire', '["mid-scalp"]', 700, 1100,
     (CURRENT_DATE - 9)::date, '10:30', 'cancelled', 'website',
     'ألغى المريض لتغيير الخطة إلى جلسة واحدة شاملة.')
 ) AS v(phone, license_number, package_slug, selected_zones, estimated_min_grafts, estimated_max_grafts,
@@ -148,11 +131,11 @@ WHERE NOT EXISTS (
 INSERT INTO consent_documents (patient_id, appointment_id, doc_type, file_url, signed_at)
 SELECT p.id, a.id, v.doc_type, NULL, v.signed_at
 FROM (VALUES
-  ('+966551234782', 'SCFHS-2012-4472', 'consent_form', (CURRENT_TIMESTAMP - INTERVAL '3 days')),
-  ('+966551234782', 'SCFHS-2012-4472', 'pre_op_instructions', NULL),
-  ('+966551234782', 'SCFHS-2012-4472', 'post_op_plan', NULL),
-  ('+966591234784', 'SCFHS-2015-2089', 'consent_form', (CURRENT_TIMESTAMP - INTERVAL '2 days')),
-  ('+966541234785', 'SCFHS-2018-6631', 'doctor_report', (CURRENT_TIMESTAMP - INTERVAL '4 days'))
+  ('+966551234782', 'NUV-DEMO-01', 'consent_form', (CURRENT_TIMESTAMP - INTERVAL '3 days')),
+  ('+966551234782', 'NUV-DEMO-01', 'pre_op_instructions', NULL),
+  ('+966551234782', 'NUV-DEMO-01', 'post_op_plan', NULL),
+  ('+966591234784', 'NUV-DEMO-02', 'consent_form', (CURRENT_TIMESTAMP - INTERVAL '2 days')),
+  ('+966541234785', 'NUV-DEMO-03', 'doctor_report', (CURRENT_TIMESTAMP - INTERVAL '4 days'))
 ) AS v(phone, license_number, doc_type, signed_at)
 JOIN patients p ON p.phone = v.phone
 JOIN doctors d ON d.license_number = v.license_number

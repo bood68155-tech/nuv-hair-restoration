@@ -1,4 +1,5 @@
 import { toISODate } from "@/lib/appointments";
+import { ensureClinicTools } from "@/lib/clinicSetup";
 import { getSql, isDbConfigured } from "@/lib/db";
 import type {
   ConsentDocument,
@@ -86,6 +87,7 @@ export async function getActivePackages(): Promise<{ packages: HairPackage[]; fa
 /** Active doctors for the booking form. Returns an empty list if the DB is unavailable. */
 export async function getActiveDoctors(): Promise<Doctor[]> {
   if (!isDbConfigured()) return [];
+  await ensureClinicTools().catch((error) => console.error("[data] demo refresh failed:", error));
   try {
     const sql = getSql();
     const rows = (await sql`

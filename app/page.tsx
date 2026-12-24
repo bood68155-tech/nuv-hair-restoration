@@ -21,6 +21,7 @@ import { TrackRequest } from "@/components/landing/TrackRequest";
 import { getNextSlot } from "@/lib/availability";
 import { clinicNow, isClinicOpen, whatsappUrl } from "@/lib/clinic";
 import { getActiveDoctors, getActivePackages } from "@/lib/data";
+import { localizeDoctor } from "@/lib/demoTeam";
 import { getDictionary } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
 import { getLang } from "@/lib/lang";
@@ -31,7 +32,8 @@ export default async function HomePage() {
   const lang = await getLang();
   const d = getDictionary(lang);
   const t = landing[lang];
-  const [{ packages, fallback }, doctors] = await Promise.all([getActivePackages(), getActiveDoctors()]);
+  const [{ packages, fallback }, team] = await Promise.all([getActivePackages(), getActiveDoctors()]);
+  const doctors = team.map((doctor) => localizeDoctor(doctor, lang));
   const now = clinicNow();
   const next = await getNextSlot(doctors, now);
 

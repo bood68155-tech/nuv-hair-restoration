@@ -89,7 +89,8 @@ function createResilientSql(url: string): NeonSql {
       }
     }
   };
-  return retrying as unknown as NeonSql;
+  // Plain-text statements (the demo loader) go straight to the driver.
+  return Object.assign(retrying, { query: base.query.bind(base) }) as unknown as NeonSql;
 }
 
 /**

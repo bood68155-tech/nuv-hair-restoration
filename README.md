@@ -27,13 +27,20 @@ file in `public/images` and change its `src` in `lib/photos.ts`.
 
 ## Clinic workspace
 
-`/admin` opens on an overview (today, waiting requests, next visit) and keeps the
-appointments, patients, doctors, documents and packages tabs.
+`/admin` starts with a doctor picker, then an overview (today, waiting requests,
+follow-ups, stock). Next to appointments, patients, doctors, documents and packages
+it has the doctor tools: a live graft counter, a donor and graft planner,
+post-transplant follow-up, session courses and stock.
+
+The tools live in the `workspace_records` table, which the app creates on first use
+(`lib/clinicSetup.ts`). That step also turns the three untouched seed doctors into the
+demo team in `lib/demoTeam.ts` and moves the demo rows to today once a day. The demo
+doctors are invented and use stock portraits: replace them before real use.
 
 Set `ADMIN_PASSWORD` to lock `/admin` and all clinic APIs (`proxy.ts`,
 `lib/adminAuth.ts`). Sessions last 12 hours and end when the password changes.
 **Without `ADMIN_PASSWORD` the workspace and patient data are open to anyone with
-the address**, and the workspace shows a warning.
+the address**, so keep it for demos.
 
 ## Quick start
 

@@ -108,3 +108,17 @@ CREATE TABLE IF NOT EXISTS consent_documents (
 
 CREATE INDEX IF NOT EXISTS idx_consents_patient ON consent_documents (patient_id);
 CREATE INDEX IF NOT EXISTS idx_consents_appointment ON consent_documents (appointment_id);
+
+-- ----------------------------------------------------------------------------
+-- 6. workspace_records: graft counter, donor plans, follow-up, courses, stock
+--    The app also creates this table on first use (lib/clinicSetup.ts).
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS workspace_records (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  kind       TEXT NOT NULL CHECK (kind IN ('meta', 'operation', 'plan', 'followup', 'course', 'stock')),
+  patient_id UUID REFERENCES patients (id) ON DELETE CASCADE,
+  doctor_id  UUID REFERENCES doctors (id) ON DELETE SET NULL,
+  data       JSONB NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

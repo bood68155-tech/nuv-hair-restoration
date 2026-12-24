@@ -44,6 +44,7 @@ interface Props {
   documents: ConsentDocumentRow[];
   reload: () => Promise<void>;
   /** Jump from an appointment straight into the patient's medical file. */
+  startWithForm?: boolean;
   onOpenPatient: (patientId: string) => void;
   /** Optional demo-data button shown when there are no appointments at all. */
   emptyAction?: ReactNode;
@@ -105,6 +106,7 @@ export function AppointmentsTab({
   reload,
   onOpenPatient,
   emptyAction = null,
+  startWithForm = false,
 }: Props) {
   const t = d.admin.appointments;
   const c = d.admin.common;
@@ -115,7 +117,7 @@ export function AppointmentsTab({
   const [graftFilter, setGraftFilter] = useState<GraftBucket>("");
   const [query, setQuery] = useState("");
   const [exportMonth, setExportMonth] = useState(() => monthKey());
-  const [showForm, setShowForm] = useState(false);
+  const [showForm, setShowForm] = useState(startWithForm);
   const [form, setForm] = useState<CreateForm>(EMPTY_FORM);
   const [creating, setCreating] = useState(false);
   const [exporting, setExporting] = useState(false);

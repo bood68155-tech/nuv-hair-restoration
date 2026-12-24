@@ -1,5 +1,8 @@
 "use client";
 
+import { DoctorPhoto } from "@/components/DoctorPhoto";
+import { isDemoDoctor } from "@/lib/demoTeam";
+import { toolsCopy } from "@/lib/toolsCopy";
 import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Phone } from "lucide-react";
@@ -216,10 +219,6 @@ export function ApproachSection({ lang }: { lang: Lang }) {
   );
 }
 
-function initials(name: string): string {
-  const words = name.replace(/^(د\.|Dr\.?)\s*/i, "").split(/\s+/);
-  return words.slice(0, 2).map((word) => word.replace(/^ال/, "")[0] ?? "").join(" ");
-}
 
 /** Statement next to a picture, followed by the active doctors from the database. */
 export function StatementSection({ lang, doctors }: { lang: Lang; doctors: Doctor[] }) {
@@ -233,32 +232,30 @@ export function StatementSection({ lang, doctors }: { lang: Lang; doctors: Docto
             <RevealLines className="display-section" lines={toLines(t.statementLines)} />
             <Reveal delay={200} className="mt-12 max-w-lg">
               <p className="text-[1.05rem] leading-[1.65] text-ink/80">{t.statementBody}</p>
-              {doctors.length > 0 ? (
-                <div className="mt-8 border-t border-ink/20 pt-6">
-                  <h3 className="eyebrow text-muted">{t.teamTitle}</h3>
-                  <ul className="mt-4 space-y-4">
-                    {doctors.map((doctor) => (
-                      <li key={doctor.id} className="flex items-center gap-4">
-                        <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-sand text-sm" aria-hidden>
-                          {initials(doctor.full_name)}
-                        </span>
-                        <div>
-                          <p className="text-[1.1rem] leading-tight tracking-[-0.03em]"><bdi>{doctor.full_name}</bdi></p>
-                          <p className="mt-1 text-xs text-muted">
-                            <bdi>{doctor.specialty}</bdi> · {doctor.years_experience} {t.years}
-                          </p>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              ) : null}
             </Reveal>
           </div>
           <div className="lg:col-span-5">
             <ParallaxImage name="density" alt={t.statementAlt} sizes="(min-width: 1024px) 40vw, 100vw" className="aspect-[4/5] w-full lg:sticky lg:top-28" />
           </div>
         </div>
+        {doctors.length > 0 ? (
+          <div id="team" className="mt-20 scroll-mt-28 border-t border-ink/20 pt-8 md:mt-28">
+            <div className="flex flex-wrap items-baseline justify-between gap-3">
+              <h3 className="text-[2rem] leading-none tracking-[-0.045em] sm:text-[2.6rem]">{t.teamTitle}</h3>
+              {doctors.some(isDemoDoctor) ? <p className="text-xs text-muted">{toolsCopy[lang].demoTeam}</p> : null}
+            </div>
+            <ul className="mt-8 grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-4 lg:gap-x-6">
+              {doctors.map((doctor) => (
+                <li key={doctor.id}>
+                  <DoctorPhoto shape="card" url={doctor.avatar_url} name={doctor.full_name} className="aspect-[4/5] w-full" />
+                  <p className="mt-4 text-[1.15rem] leading-tight tracking-[-0.03em] sm:text-[1.35rem]"><bdi>{doctor.full_name}</bdi></p>
+                  <p className="mt-2 text-xs leading-relaxed text-muted sm:text-sm"><bdi>{doctor.specialty}</bdi></p>
+                  <p className="mt-1 text-xs text-muted">{doctor.years_experience} {t.years}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
     </section>
   );

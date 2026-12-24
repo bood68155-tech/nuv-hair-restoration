@@ -13,6 +13,9 @@ import {
   readError,
   type NoticeState,
 } from "@/components/admin/ui";
+import { DoctorPhoto } from "@/components/DoctorPhoto";
+import { isDemoDoctor, localizeDoctor } from "@/lib/demoTeam";
+import { toolsCopy } from "@/lib/toolsCopy";
 import { formatNumber } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import type { Doctor } from "@/types/clinic";
@@ -53,7 +56,7 @@ function splitCertifications(value: string): string[] {
     .filter(Boolean);
 }
 
-export function DoctorsTab({ d, doctors, reload }: Props) {
+export function DoctorsTab({ d, lang, doctors, reload }: Props) {
   const t = d.admin.doctors;
   const c = d.admin.common;
   const f = t.form;
@@ -181,6 +184,7 @@ export function DoctorsTab({ d, doctors, reload }: Props) {
         <p className="text-xs text-muted">
           {formatNumber(doctors.length)} {t.countLabel} · {formatNumber(doctors.filter((doc) => doc.is_active).length)}{" "}
           {t.active}
+          {doctors.some(isDemoDoctor) ? <> · {toolsCopy[lang].demoTeam}</> : null}
         </p>
         <button type="button" className="btn btn-primary" onClick={openCreate}>
           <Plus size={15} strokeWidth={1.6} />
@@ -240,7 +244,7 @@ export function DoctorsTab({ d, doctors, reload }: Props) {
                 className="field text-start"
                 value={form.license_number}
                 onChange={(event) => update("license_number", event.target.value)}
-                placeholder="SCFHS-2020-1234"
+                placeholder="DR-2020-1234"
                 required
               />
             </FormField>
@@ -336,14 +340,17 @@ export function DoctorsTab({ d, doctors, reload }: Props) {
                 return (
                   <tr key={doctor.id} className="transition-colors hover:bg-wash">
                     <Td>
-                      <span className="block font-medium">{doctor.full_name}</span>
+                      <span className="flex items-center gap-3">
+                        <DoctorPhoto url={doctor.avatar_url} name={doctor.full_name} className="h-14 w-14" />
+                        <span className="font-medium">{localizeDoctor(doctor, lang).full_name}</span>
+                      </span>
                       {doctor.bio ? (
-                        <span className="mt-1 line-clamp-2 block max-w-72 text-xs leading-5 text-muted">
+                        <span className="mt-2 line-clamp-2 block max-w-72 text-xs leading-5 text-muted">
                           {doctor.bio}
                         </span>
                       ) : null}
                     </Td>
-                    <Td>{doctor.specialty}</Td>
+                    <Td>{localizeDoctor(doctor, lang).specialty}</Td>
                     <Td>
                       <span className="font-en whitespace-nowrap text-xs" dir="ltr">
                         {doctor.license_number}

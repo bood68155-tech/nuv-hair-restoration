@@ -87,12 +87,12 @@ try {
   check("GET /admin without a password → 200 workspace", admin.res.status === 200, admin.res.status);
   check(
     "Admin default (no cookie): LTR English dashboard",
-    admin.text.includes('lang="en"') && admin.text.includes('dir="ltr"') && admin.text.includes("Workspace") && admin.text.includes("Overview"),
+    admin.text.includes('lang="en"') && admin.text.includes('dir="ltr"') && admin.text.includes("Workspace"),
   );
   const adminArText = await (await fetch(`${BASE}/admin`, { headers: { Cookie: "nuv_lang=ar" } })).text();
   check(
     "Admin (ar cookie): RTL Arabic dashboard",
-    adminArText.includes('dir="rtl"') && adminArText.includes("لوحة العيادة") && adminArText.includes("نظرة عامة"),
+    adminArText.includes('dir="rtl"') && adminArText.includes("لوحة العيادة"),
   );
   const loginRedirect = await call("/admin/login", { redirect: "manual" });
   check(
@@ -104,6 +104,16 @@ try {
   // Admin data APIs are open by design in this build (no session cookie needed).
   const openPatients = await call("/api/patients");
   check("GET /api/patients without a session → 200", openPatients.res.status === 200, openPatients.res.status);
+  const tools = await call("/api/workspace");
+  check("GET /api/workspace → doctor tools with demo rows", tools.res.status === 200 && tools.body?.operation?.length > 0 && tools.body?.stock?.length > 0, tools.res.status);
+  const item = tools.body?.stock?.[0];
+  const moved = await call("/api/workspace", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item?.id, delta: 1 }) });
+  check("PATCH /api/workspace delta → quantity + 1", moved.body?.data?.quantity === item?.data.quantity + 1, moved.res.status);
+  await call("/api/workspace", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item?.id, delta: -1 }) });
+  const badOp = await call("/api/workspace", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: tools.body?.operation?.[0]?.id, data: { singles: -5 } }) });
+  check("PATCH /api/workspace rejects a negative count → 422", badOp.res.status === 422, badOp.res.status);
+  const team = await call("/api/doctors");
+  check("Demo doctors have portraits", Array.isArray(team.body) && team.body.filter((doc) => doc.avatar_url).length >= 4);
   const openInactive = await call("/api/packages?includeInactive=true");
   check("GET /api/packages?includeInactive without a session → 200", openInactive.res.status === 200 && Array.isArray(openInactive.body));
   const openPkgs = await call("/api/packages");
@@ -155,7 +165,7 @@ try {
   check("GET /api/packages?includeInactive=true", pkgsAll.res.status === 200 && pkgsAll.body?.length >= 3);
 
   const docs = await call("/api/doctors");
-  check("GET /api/doctors → 3", docs.res.status === 200 && docs.body?.length === 3);
+  check("GET /api/doctors → 4", docs.res.status === 200 && docs.body?.length === 4);
   const patients = await call("/api/patients");
   check("GET /api/patients → list", patients.res.status === 200 && patients.body?.length >= 6);
   const search = await call(`/api/patients?q=${encodeURIComponent("عبدالله")}`);
