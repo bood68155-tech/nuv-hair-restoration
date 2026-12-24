@@ -4,7 +4,7 @@ A bilingual (Arabic RTL / English LTR) hair transplant and restoration clinic pl
 Built with Next.js App Router, TypeScript, Tailwind CSS v4 and Neon PostgreSQL.
 
 The public site uses the NUV Aesthetics design (staggered headlines, line-by-line
-reveals, the opening focus picture, Lenis scrolling, before/after slider and the
+reveals, the opening focus picture, Lenis scrolling and the
 diagonal footer) in its own sage palette, with the NUV hat mark recoloured to match.
 
 ## Public page
@@ -13,16 +13,17 @@ diagonal footer) in its own sage palette, with the NUV hat mark recoloured to ma
 | --- | --- |
 | Hero, intro, focus, approach, doctors, journey, FAQ, footer | `components/landing/HomeSections.tsx` |
 | Packages from the database | `components/landing/TechniquesSection.tsx` |
-| Before/after illustrations (3D renders, not patients) | `components/landing/ResultsSection.tsx` |
-| 3D bust, Norwood patterns, growth by month, graft estimate | `components/landing/StudioSection.tsx`, `lib/scalpScene.ts`, `lib/scalpPattern.ts` |
+| Before/after photo with its credit, guide per stage | `components/landing/ResultsSection.tsx` |
+| Graft calculator | `components/landing/StudioSection.tsx`, `lib/estimate.ts` |
+| Photos and where they come from | `lib/photos.ts` |
 | Booking dialog and AI assistant | `components/landing/BookingDialog.tsx`, `BookingEngine.tsx` |
 | Next free slot, opening status | `lib/availability.ts`, `lib/clinic.ts` |
 | Request tracking by reference + phone | `app/api/track/route.ts`, `TrackRequest.tsx` |
 | Copy, Arabic and English | `lib/landing.ts` |
 
-`public/models/scalp.glb` is the male bust from NUV Aesthetics with the sculpted hair
-replaced by a clean scalp, so hair can be grown on it. The licence note in that
-project's `public/models/README.md` applies here too.
+Photos load from Pexels (free licence) and Wikimedia Commons (CC BY-SA, credited on the
+page). They show other clinics and models, not NUV patients. To use your own, put the
+file in `public/images` and change its `src` in `lib/photos.ts`.
 
 ## Clinic workspace
 
@@ -230,10 +231,3 @@ Native date inputs paint their own localized placeholder, which mirrors into
 unreadable text on an Arabic browser. `components/DateInput.tsx` keeps the
 native picker, hides that placeholder while the field is empty, and shows a
 neutral `dd / mm / yyyy` hint instead.
-
-## 3D scalp
-
-`ScalpViewer` loads three.js and `public/models/scalp.glb` only when the visitor
-gets near the calculator, and draws only while something moves. Without WebGL the
-calculator keeps working. The patterns are simplified drawings of the Norwood
-scale and the growth curve is illustrative; neither is a prediction for a patient.

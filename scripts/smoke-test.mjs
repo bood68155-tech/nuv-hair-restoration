@@ -76,14 +76,11 @@ try {
   );
   check("Home: language switch in both languages", home.text.includes("عربي") && homeAr.text.includes(">EN<"));
   check("Home: sections present", ["about", "techniques", "calculator", "scene", "results", "faq", "track", "book"].every((id) => home.text.includes(`id="${id}"`)));
-  check("Home: 3D scalp mount point", home.text.includes('id="hair-clinic-scene-slot"') && home.text.includes("data-ready-for"));
+  check("Home: real photos in place", ["12474260", "21810006", "27138343", "38068749"].every((id) => home.text.includes(`pexels-photo-${id}`)));
+  check("Home: before/after photo credited", home.text.includes("Akaciamedical") && home.text.includes("CC BY-SA 4.0"));
   check("Home: package data from DB", home.text.includes("DHI Sapphire") && home.text.includes("FUE Micro") && home.text.includes("PRP Boost"));
-  check("Home: no hero image generation error", home.text.includes("/images/hero-portrait.png") || home.text.includes("hero-portrait"));
   const img = await fetch(`${BASE}/images/hero-portrait.png`);
   check("GET /images/hero-portrait.png → 200 image", img.status === 200 && (img.headers.get("content-type") ?? "").startsWith("image/"));
-
-  const model = await fetch(`${BASE}/models/scalp.glb`);
-  check("GET /models/scalp.glb → 200", model.status === 200, model.status);
 
   /* ------------------------------ Admin entry (no password) ------------------------------ */
   const admin = await call("/admin");

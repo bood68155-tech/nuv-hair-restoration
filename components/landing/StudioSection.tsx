@@ -1,38 +1,24 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
 import { ArrowRight } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { Reveal, RevealLines } from "@/components/landing/Motion";
-import { ScalpViewer } from "@/components/landing/ScalpViewer";
-import { toLines } from "@/components/landing/shared";
+import { ParallaxImage, toLines } from "@/components/landing/shared";
 import { Ltr } from "@/components/Ltr";
 import { cn } from "@/lib/cn";
 import { defaultZonesForStage } from "@/lib/estimate";
 import { formatNumber, formatUsd } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
-import type { ScalpView } from "@/lib/scalpScene";
 import { NORWOOD_STAGES, SELECTABLE_ZONES, TECHNIQUES, type NorwoodStage } from "@/types/clinic";
 
 const STAGES = NORWOOD_STAGES.filter((stage) => stage !== "NW1") as Exclude<NorwoodStage, "NW1">[];
-const VIEWS: ScalpView[] = ["front", "side", "top", "back"];
 
-function phaseOf(month: number): number {
-  if (month === 0) return 0;
-  if (month < 3) return 1;
-  if (month < 6) return 2;
-  return month < 11 ? 3 : 4;
-}
-
-/** The 3D bust and the graft calculator share one selection, which also feeds the booking form. */
+/** Graft calculator. Its selection also feeds the booking form. */
 export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
   const { zones, norwoodStage, technique, estimate, toggleZone, setZones, setNorwoodStage, setTechnique, openBooking } =
     useBooking();
-  const [month, setMonth] = useState(0);
-  const [view, setView] = useState<ScalpView>("front");
   const t = landing[lang];
-  const s = t.scalp;
   const c = d.calculator;
   const isPrp = technique === "PRP Boost";
 
@@ -66,56 +52,11 @@ export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
 
         <div className="mt-14 grid gap-4 md:mt-20 lg:grid-cols-12 lg:gap-6">
           <Reveal className="lg:col-span-7">
-            <div id="scene" className="grain bg-gold relative isolate flex h-[34rem] flex-col justify-between overflow-hidden rounded-[4px] sm:h-[42rem] lg:h-full lg:min-h-[46rem]">
-              <ScalpViewer
-                stage={norwoodStage ?? "NW4"}
-                zones={zones}
-                month={month}
-                view={view}
-                label={`${c.eyebrow}: ${norwoodStage ?? "NW4"}`}
-                loadingText={s.loading}
-                failedText={s.failed}
-                onZone={toggleZone}
-              />
-              <div className="pointer-events-none relative z-10 flex flex-wrap items-start justify-between gap-3 p-4 sm:p-5">
-                <span className="eyebrow rounded-full bg-cream/85 px-3 py-1.5">{s.hint}</span>
-                <div role="group" aria-label={c.eyebrow} className="pointer-events-auto inline-flex rounded-full bg-cream/85 p-1">
-                  {VIEWS.map((item) => (
-                    <button
-                      key={item}
-                      type="button"
-                      aria-pressed={view === item}
-                      onClick={() => setView(item)}
-                      className={cn("eyebrow rounded-full px-3 py-1.5 transition-colors duration-300", view === item ? "bg-ink text-cream" : "hover:bg-ink/10")}
-                    >
-                      {s.views[item]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="relative z-10 m-4 rounded-[4px] bg-cream/90 px-5 pb-4 pt-4 sm:m-5">
-                <div className="flex items-baseline justify-between gap-4 text-sm">
-                  <label htmlFor="scalp-month">
-                    {s.month} <span className="tabular-nums">{month}</span>
-                  </label>
-                  <span className="text-muted">{s.phases[phaseOf(month)]}</span>
-                </div>
-                <input
-                  id="scalp-month"
-                  type="range"
-                  min={0}
-                  max={12}
-                  value={month}
-                  disabled={zones.length === 0}
-                  aria-label={s.monthLabel}
-                  aria-valuetext={`${s.month} ${month}: ${s.phases[phaseOf(month)]}`}
-                  onChange={(event) => setMonth(Number(event.target.value))}
-                  className="range mt-1.5"
-                  style={{ "--fill": `${(month / 12) * 100}%` } as CSSProperties}
-                />
-                <p className="mt-2 text-xs leading-relaxed text-muted">{s.note}</p>
-              </div>
+            <div id="scene" className="relative h-[28rem] overflow-hidden rounded-[4px] sm:h-[38rem] lg:h-full lg:min-h-[46rem]">
+              <ParallaxImage name="theatre" alt={t.studioAlt} sizes="(min-width: 1024px) 58vw, 100vw" className="h-full w-full" />
+              <p className="absolute inset-x-4 bottom-4 rounded-[4px] bg-cream/90 px-5 py-4 text-sm leading-[1.6] sm:inset-x-5 sm:bottom-5">
+                {t.studioNote}
+              </p>
             </div>
           </Reveal>
 

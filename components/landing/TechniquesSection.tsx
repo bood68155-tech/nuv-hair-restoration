@@ -1,21 +1,22 @@
 "use client";
 
-import Image from "next/image";
 import { useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Check } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { Reveal, RevealLines } from "@/components/landing/Motion";
+import { Photo } from "@/components/landing/Photo";
 import { Ltr } from "@/components/Ltr";
 import { cn } from "@/lib/cn";
 import { formatDuration, formatNumber, formatUsd } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
+import type { PhotoName } from "@/lib/photos";
 import type { HairPackage, Technique } from "@/types/clinic";
 
-const IMAGES: Record<Technique, string> = {
-  "DHI Sapphire": "/images/technique-dhi.jpg",
-  "FUE Micro": "/images/technique-fue.jpg",
-  "PRP Boost": "/images/technique-prp.jpg",
+const TECHNIQUE_PHOTOS: Record<Technique, { name: PhotoName; at: string }> = {
+  "DHI Sapphire": { name: "dhi", at: "50% 38%" },
+  "FUE Micro": { name: "fue", at: "62% 50%" },
+  "PRP Boost": { name: "prp", at: "50% 58%" },
 };
 
 /** Packages from the database, with prices the clinic edits in the admin workspace. */
@@ -72,12 +73,13 @@ export function TechniquesSection({ d, lang, packages, fallback }: { d: Dictiona
                   )}
                 >
                   <span className="relative block aspect-[4/3.6] overflow-hidden">
-                    <Image
-                      src={IMAGES[pkg.technique]}
+                    <Photo
+                      name={TECHNIQUE_PHOTOS[pkg.technique].name}
                       alt=""
                       fill
                       sizes="(min-width: 768px) 33vw, 78vw"
                       className="object-cover transition-transform duration-[1.4s] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.05]"
+                      style={{ objectPosition: TECHNIQUE_PHOTOS[pkg.technique].at }}
                     />
                   </span>
                   <span className="flex flex-1 flex-col justify-between gap-8 p-6 md:p-7">

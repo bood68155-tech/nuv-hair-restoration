@@ -1,31 +1,28 @@
 "use client";
 
-import { useState } from "react";
-import BeforeAfterBox from "@/components/landing/BeforeAfterBox";
+import { ArrowRight } from "lucide-react";
+import { useBooking } from "@/components/BookingProvider";
 import { Reveal, RevealLines } from "@/components/landing/Motion";
 import { toLines } from "@/components/landing/shared";
 import { Ltr } from "@/components/Ltr";
-import { cn } from "@/lib/cn";
 import { defaultZonesForStage, estimateGrafts } from "@/lib/estimate";
 import { formatNumber } from "@/lib/format";
 import type { Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
+import { RESULT_PHOTO } from "@/lib/photos";
 import type { NorwoodStage, Technique } from "@/types/clinic";
 
-const CASES: { id: string; stage: NorwoodStage; technique: Technique }[] = [
-  { id: "a", stage: "NW3", technique: "DHI Sapphire" },
-  { id: "b", stage: "NW4", technique: "DHI Sapphire" },
-  { id: "c", stage: "NW5", technique: "FUE Micro" },
-  { id: "d", stage: "NW6", technique: "FUE Micro" },
+const STAGES: { stage: NorwoodStage; technique: Technique }[] = [
+  { stage: "NW3", technique: "DHI Sapphire" },
+  { stage: "NW4", technique: "DHI Sapphire" },
+  { stage: "NW5", technique: "FUE Micro" },
+  { stage: "NW6", technique: "FUE Micro" },
 ];
 
-/** Before/after illustrations: the same 3D face with the loss pattern of each stage and a full plan. */
+/** A published before/after photo with its source, then what the plan looks like at each stage. */
 export function ResultsSection({ lang }: { lang: Lang }) {
   const t = landing[lang];
-  const [active, setActive] = useState(0);
-  const item = CASES[active];
-  const copy = t.cases[active];
-  const grafts = estimateGrafts(defaultZonesForStage(item.stage), item.stage, item.technique);
+  const { setNorwoodStage, setZones, setTechnique } = useBooking();
 
   return (
     <section id="results" className="scroll-mt-20 bg-ivory">
@@ -37,67 +34,65 @@ export function ResultsSection({ lang }: { lang: Lang }) {
           </Reveal>
         </div>
 
-        <div className="mt-16 grid gap-4 md:mt-20 lg:grid-cols-12 lg:gap-6">
-          <div className="min-w-0 lg:col-span-4 xl:col-span-3">
-            <div role="tablist" aria-label={t.casesAria} className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 pb-2 sm:mx-0 sm:px-0 lg:flex-col lg:overflow-visible lg:pb-0">
-              {CASES.map((entry, index) => {
-                const on = index === active;
-                return (
-                  <button
-                    key={entry.id}
-                    type="button"
-                    role="tab"
-                    id={`case-tab-${entry.id}`}
-                    aria-selected={on}
-                    aria-controls="case-panel"
-                    onClick={() => setActive(index)}
-                    className={cn(
-                      "min-w-[230px] shrink-0 rounded-[4px] p-5 text-start transition-colors duration-500 lg:min-w-0",
-                      on ? "bg-ink text-cream" : "bg-sand/70 hover:bg-sand",
-                    )}
-                  >
-                    <span className={cn("eyebrow", on ? "text-cream/60" : "text-muted")}>
-                      {t.caseLabel} 0{index + 1}
-                    </span>
-                    <span className="mt-3 block text-[1.3rem] leading-[1.12] tracking-[-0.035em]">{t.cases[index].title}</span>
-                    <span className={cn("mt-1.5 block text-xs", on ? "text-cream/70" : "text-muted")}>
-                      {entry.stage} · {entry.technique}
-                    </span>
-                  </button>
-                );
-              })}
+        <figure className="mt-16 grid gap-6 md:mt-20 lg:grid-cols-12 lg:items-end lg:gap-10">
+          <Reveal className="lg:col-span-8">
+            {/* The file holds "before" on the left and "after" on the right, in both languages. */}
+            <div dir="ltr" className="relative overflow-hidden rounded-[4px] bg-sand">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={RESULT_PHOTO.src} width={RESULT_PHOTO.width} height={RESULT_PHOTO.height} alt={t.resultAlt} loading="lazy" className="block h-auto w-full" />
+              <span className="absolute start-3 top-3 rounded-full bg-ink/70 px-3 py-1 text-[0.7rem] text-cream sm:start-5 sm:top-5">{t.compare.before}</span>
+              <span className="absolute end-3 top-3 rounded-full bg-cream/90 px-3 py-1 text-[0.7rem] text-ink sm:end-5 sm:top-5">{t.compare.after}</span>
             </div>
-            <p className="mt-5 text-xs leading-[1.7] text-muted">{t.imagesNote}</p>
-          </div>
+          </Reveal>
+          <figcaption className="lg:col-span-4">
+            <h3 className="display-title">{t.resultTitle}</h3>
+            <p className="mt-4 max-w-md text-sm leading-[1.75] text-ink/75">{t.resultBody}</p>
+            <p className="mt-6 max-w-md border-t border-ink/20 pt-4 text-xs leading-[1.7] text-muted">
+              {t.resultNote}{" "}
+              <a href={RESULT_PHOTO.page} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                <bdi>{RESULT_PHOTO.author}</bdi>
+              </a>
+              {lang === "ar" ? "، " : ", "}
+              <a href={RESULT_PHOTO.licenseUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+                <Ltr>{RESULT_PHOTO.license}</Ltr>
+              </a>
+            </p>
+          </figcaption>
+        </figure>
 
-          <div id="case-panel" role="tabpanel" aria-labelledby={`case-tab-${item.id}`} className="min-w-0 lg:col-span-8 xl:col-span-9">
-            <BeforeAfterBox
-              key={item.id}
-              beforeSrc={`/images/results/${item.id}-before.webp`}
-              afterSrc={`/images/results/${item.id}-after.webp`}
-              beforeAlt={`${t.compare.before}: ${copy.title}`}
-              afterAlt={`${t.compare.after}: ${copy.title}`}
-              ariaLabel={`${t.compare.aria} ${copy.title}`}
-              beforeLabel={t.compare.before}
-              afterLabel={t.compare.after}
-              dragLabel={t.compare.drag}
-            />
-            <div className="mt-4 grid gap-8 rounded-[4px] bg-sand/60 p-6 sm:p-8 lg:grid-cols-12">
-              <div className="lg:col-span-6">
-                <h3 className="display-title">{copy.title}</h3>
-                <p className="mt-4 max-w-xl text-sm leading-[1.75] text-ink/75">{copy.body}</p>
-              </div>
-              <dl className="grid grid-cols-2 content-start gap-x-8 gap-y-4 border-t border-ink/20 pt-5 text-sm lg:col-span-6 lg:border-s lg:border-t-0 lg:ps-8 lg:pt-0">
-                {[item.stage, item.technique, `${formatNumber(grafts.min_grafts)} – ${formatNumber(grafts.max_grafts)}`, t.caseTime].map((value, index) => (
-                  <div key={t.caseFields[index]} className="border-b border-ink/15 pb-4">
-                    <dt className="eyebrow text-muted">{t.caseFields[index]}</dt>
-                    <dd className="mt-1.5">{index < 3 ? <Ltr>{value}</Ltr> : value}</dd>
+        <ul className="mt-16 grid gap-3 sm:grid-cols-2 md:mt-20 md:gap-4 xl:grid-cols-4">
+          {STAGES.map((item, index) => {
+            const zones = defaultZonesForStage(item.stage);
+            const grafts = estimateGrafts(zones, item.stage, item.technique);
+            return (
+              <Reveal key={item.stage} as="li" delay={index * 90}>
+                <div className="flex h-full flex-col rounded-[4px] bg-sand/70 p-6 md:p-7">
+                  <p className="eyebrow text-muted"><Ltr>{item.stage} · {item.technique}</Ltr></p>
+                  <h3 className="mt-3 text-[1.45rem] leading-[1.15] tracking-[-0.035em]">{t.cases[index].title}</h3>
+                  <p className="mt-3 text-sm leading-[1.7] text-ink/75">{t.cases[index].body}</p>
+                  <div className="mt-auto pt-7">
+                    <p className="border-t border-ink/20 pt-4 text-xs text-muted">{t.caseGrafts}</p>
+                    <p className="mt-1 text-[1.2rem] tabular-nums tracking-[-0.02em]">
+                      <Ltr>{formatNumber(grafts.min_grafts)} – {formatNumber(grafts.max_grafts)}</Ltr>
+                    </p>
+                    <a
+                      href="#calculator"
+                      onClick={() => {
+                        setNorwoodStage(item.stage);
+                        setZones(zones);
+                        setTechnique(item.technique);
+                      }}
+                      className="circle-link mt-5"
+                    >
+                      <span className="circle"><ArrowRight size={14} strokeWidth={1.5} className="rtl:rotate-180" /></span>
+                      {t.caseCta}
+                    </a>
                   </div>
-                ))}
-              </dl>
-            </div>
-          </div>
-        </div>
+                </div>
+              </Reveal>
+            );
+          })}
+        </ul>
       </div>
     </section>
   );

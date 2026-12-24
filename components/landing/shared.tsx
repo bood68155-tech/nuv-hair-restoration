@@ -2,9 +2,11 @@
 
 import Image from "next/image";
 import type { CSSProperties } from "react";
+import { Photo } from "@/components/landing/Photo";
 import { useScrollProgress } from "@/components/landing/Motion";
 import { cn } from "@/lib/cn";
 import type { HeadLine } from "@/lib/landing";
+import type { PhotoName } from "@/lib/photos";
 
 const PLACE: Record<string, string> = { indent: "ps-[18%]", end: "text-end" };
 
@@ -48,7 +50,7 @@ export function BrandMark({ sub, light = false, className }: { sub: string; ligh
 }
 
 /** Picture that drifts slower than the page. */
-export function ParallaxImage({ src, alt, className, sizes }: { src: string; alt: string; className?: string; sizes: string }) {
+export function ParallaxImage({ name, alt, className, sizes }: { name: PhotoName; alt: string; className?: string; sizes: string }) {
   const ref = useScrollProgress<HTMLDivElement>("through");
   return (
     <div
@@ -56,8 +58,8 @@ export function ParallaxImage({ src, alt, className, sizes }: { src: string; alt
       className={cn("relative overflow-hidden rounded-[4px] bg-sand", className)}
       style={{ "--progress": 0 } as CSSProperties}
     >
-      <Image
-        src={src}
+      <Photo
+        name={name}
         alt={alt}
         fill
         sizes={sizes}

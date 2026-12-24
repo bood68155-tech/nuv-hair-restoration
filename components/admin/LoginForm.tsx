@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, LockKeyhole } from "lucide-react";
+import { Photo } from "@/components/landing/Photo";
 import { BrandMark } from "@/components/landing/shared";
 import { LanguageSwitch } from "@/components/landing/SiteHeader";
 import type { Dictionary, Lang } from "@/lib/i18n";
@@ -45,7 +45,7 @@ export function LoginForm({ d, lang }: { d: Dictionary; lang: Lang }) {
     <main className="min-h-dvh bg-cream p-3 sm:p-5">
       <div className="mx-auto grid min-h-[calc(100dvh-1.5rem)] max-w-[1520px] overflow-hidden rounded-[6px] border border-line bg-ivory sm:min-h-[calc(100dvh-2.5rem)] lg:grid-cols-[1.04fr_0.96fr]">
         <div className="relative hidden lg:block">
-          <Image src="/images/focus.jpg" alt="" fill priority sizes="52vw" className="object-cover" />
+          <Photo name="theatre" alt="" fill priority sizes="52vw" className="object-cover" />
           <div className="absolute inset-0 bg-gradient-to-t from-ink/90 via-ink/30 to-ink/20" />
           <BrandMark light sub={landing[lang].brandSub} className="absolute start-10 top-10 text-cream" />
           <div className="absolute inset-x-0 bottom-0 p-12 text-cream">

@@ -1,10 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Phone } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { Reveal, RevealLines, ScrollWords, useScrollProgress } from "@/components/landing/Motion";
+import { Photo } from "@/components/landing/Photo";
 import { RecoveryTracker } from "@/components/landing/RecoveryTracker";
 import { BrandMark, ParallaxImage, toLines } from "@/components/landing/shared";
 import { LanguageSwitch } from "@/components/landing/SiteHeader";
@@ -15,6 +15,7 @@ import { cn } from "@/lib/cn";
 import { formatDate } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
+import type { PhotoName } from "@/lib/photos";
 import type { Doctor } from "@/types/clinic";
 
 const WRAP = "mx-auto w-full max-w-[1600px] px-5 sm:px-8 lg:px-[3.75rem]";
@@ -122,13 +123,13 @@ export function FocusSection({ lang }: { lang: Lang }) {
           className="absolute inset-0 will-change-[clip-path]"
           style={{ clipPath: `inset(calc((1 - ${open}) * 18%) calc((1 - ${open}) * 28%) round calc((1 - ${open}) * 6px))` }}
         >
-          <Image
-            src="/images/focus.jpg"
+          <Photo
+            name="focus"
             alt={t.alt}
             fill
-            sizes="100vw"
+            sizes="max(100vw, 150vh)"
             className="object-cover"
-            style={{ objectPosition: "32% 50%", transform: `scale(calc(1.18 - ${open} * 0.18))` }}
+            style={{ objectPosition: "42% 45%", transform: `scale(calc(1.25 - ${open} * 0.25))` }}
           />
           <div className="absolute inset-0 bg-ink/35" aria-hidden />
         </div>
@@ -152,7 +153,11 @@ export function FocusSection({ lang }: { lang: Lang }) {
   );
 }
 
-const APPROACH_IMAGES = ["/images/plan.jpg", "/images/donor.jpg", "/images/hero-portrait.png"];
+const APPROACH_PHOTOS: { name: PhotoName; at: string }[] = [
+  { name: "examine", at: "50% 62%" },
+  { name: "donor", at: "50% 40%" },
+  { name: "written", at: "50% 60%" },
+];
 
 export function ApproachSection({ lang }: { lang: Lang }) {
   const t = landing[lang];
@@ -173,13 +178,13 @@ export function ApproachSection({ lang }: { lang: Lang }) {
                   className="group flex h-full w-full flex-col overflow-hidden rounded-[4px] bg-sand/70 text-start transition-colors duration-500 hover:bg-sand"
                 >
                   <span className="relative block aspect-[4/3] w-full overflow-hidden">
-                    <Image
-                      src={APPROACH_IMAGES[index]}
+                    <Photo
+                      name={APPROACH_PHOTOS[index].name}
                       alt=""
                       fill
                       sizes="(min-width: 768px) 33vw, 100vw"
                       className="object-cover transition-transform duration-[1.4s] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-[1.05]"
-                      style={{ objectPosition: index === 2 ? "50% 22%" : "50% 40%" }}
+                      style={{ objectPosition: APPROACH_PHOTOS[index].at }}
                     />
                     <span aria-hidden className="absolute inset-0 bg-gradient-to-b from-ink/25 via-transparent to-transparent" />
                     <span className="absolute start-5 top-5 grid h-10 w-10 place-items-center rounded-full bg-cream/90 md:start-6 md:top-6">
@@ -250,7 +255,7 @@ export function StatementSection({ lang, doctors }: { lang: Lang; doctors: Docto
             </Reveal>
           </div>
           <div className="lg:col-span-5">
-            <ParallaxImage src="/images/hairline.jpg" alt={t.statementAlt} sizes="(min-width: 1024px) 40vw, 100vw" className="aspect-[4/5] w-full lg:sticky lg:top-28" />
+            <ParallaxImage name="density" alt={t.statementAlt} sizes="(min-width: 1024px) 40vw, 100vw" className="aspect-[4/5] w-full lg:sticky lg:top-28" />
           </div>
         </div>
       </div>
