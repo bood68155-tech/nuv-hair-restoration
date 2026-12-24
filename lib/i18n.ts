@@ -137,7 +137,7 @@ const ar = {
       },
       "fue-micro": {
         description:
-          "استخراج دقيق للبصيلات بفوهات микро، بدون شق جراحي خطي. تعافٍ أسرع وآثار غير ملحوظة في المنطقة المانحة.",
+          "استخراج دقيق للبصيلات بفوهات مايكرو، بدون شق جراحي خطي. تعافٍ أسرع وآثار غير ملحوظة في المنطقة المانحة.",
       },
       "prp-boost": {
         description:
@@ -151,9 +151,9 @@ const ar = {
     eyebrowAccent: "Graft Calculator",
     title: "قدّر نطاق البصيلات قبل الاستشارة.",
     lead: "حدد المناطق المتأثرة ومرحلة نوروود، وسنحسب نطاق البصيلات والتكلفة التقديرية. النتيجة تُنقل تلقائياً إلى نموذج الحجز.",
-    stepZone: "١ — المناطق المتأثرة",
-    stepStage: "٢ — مرحلة نوروود",
-    stepTechnique: "٣ — التقنية",
+    stepZone: "المناطق المتأثرة",
+    stepStage: "مرحلة نوروود",
+    stepTechnique: "التقنية",
     zones: { hairline: "خط الشعر الأمامي", "mid-scalp": "المنطقة الوسطى", crown: "التاج" },
     stages: {
       NW2: "تراجع خفيف في الزاويتين",
@@ -177,26 +177,6 @@ const ar = {
     transferred: "تم نقل التقدير إلى نموذج الحجز",
     cta: "انتقل إلى الحجز بهذا التقدير",
     selectionHint: "اختيار متعدد",
-  },
-  scene: {
-    index: "05",
-    eyebrow: "الماسح ثلاثي الأبعاد",
-    eyebrowAccent: "3D Scalp Mapper",
-    title: "خريطة فروة رأسك، قبل أن نلمسها.",
-    body: "هذا الحيز مهيأ لماسح الفروة ثلاثي الأبعاد في المرحلة الثانية. سيُرسم خط الشعر على نموذج فروة الرأس، وتُحسب الكثافة لكل منطقة قبل الجلسة.",
-    status: "المرحلة 02 — قيد التطوير",
-    slotLabel: "حيز مخصص لمكوّن 3D — جاهز للتركيب",
-    specs: ["GLB Scalp Model", "React Three Fiber", "Zone Graft Mapping"],
-    phaseDone: "مكتمل",
-    phaseNext: "التالي",
-    phases: [
-      { k: "01", v: "حاسبة البصيلات", state: "done" },
-      { k: "02", v: "الماسح ثلاثي الأبعاد", state: "next" },
-      { k: "03", v: "محاكاة النتيجة", state: "later" },
-    ],
-    cta: "جرّب الحاسبة الآن",
-    hintTop: "SCALP MAP — 0.0°",
-    hintSide: "NUV / PHASE 02",
   },
   timeline: {
     index: "06",
@@ -879,9 +859,9 @@ const en: Dictionary = {
     eyebrowAccent: "حاسبة البصيلات",
     title: "Estimate your graft range before the consultation.",
     lead: "Select the affected zones and your Norwood stage, and we will calculate the graft range and indicative cost. The result flows straight into the booking form.",
-    stepZone: "1 — Affected zones",
-    stepStage: "2 — Norwood stage",
-    stepTechnique: "3 — Technique",
+    stepZone: "Affected zones",
+    stepStage: "Norwood stage",
+    stepTechnique: "Technique",
     zones: { hairline: "Front hairline", "mid-scalp": "Mid-scalp", crown: "Crown" },
     stages: {
       NW2: "Mild recession at the temples",
@@ -905,26 +885,6 @@ const en: Dictionary = {
     transferred: "Estimate sent to the booking form",
     cta: "Continue to booking with this estimate",
     selectionHint: "Multiple choice",
-  },
-  scene: {
-    index: "05",
-    eyebrow: "3D Scalp Mapper",
-    eyebrowAccent: "الماسح ثلاثي الأبعاد",
-    title: "A map of your scalp, before we touch it.",
-    body: "This space is reserved for the 3D scalp mapper in Phase 02. The hairline will be drawn on a scalp model and density calculated per zone before the session.",
-    status: "Phase 02 — In development",
-    slotLabel: "Reserved 3D scene slot — ready to mount",
-    specs: ["GLB Scalp Model", "React Three Fiber", "Zone Graft Mapping"],
-    phaseDone: "Done",
-    phaseNext: "Next",
-    phases: [
-      { k: "01", v: "Graft calculator", state: "done" },
-      { k: "02", v: "3D scalp mapper", state: "next" },
-      { k: "03", v: "Result simulation", state: "later" },
-    ],
-    cta: "Try the calculator now",
-    hintTop: "SCALP MAP — 0.0°",
-    hintSide: "NUV / PHASE 02",
   },
   timeline: {
     index: "06",

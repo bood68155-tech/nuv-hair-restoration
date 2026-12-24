@@ -1,14 +1,20 @@
 "use client";
 
+import Image from "next/image";
 import type { CSSProperties } from "react";
-
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowUpRight, Check } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { Ltr } from "@/components/Ltr";
 import { SectionIntro } from "@/components/SectionIntro";
-import { formatNumber, formatUsd } from "@/lib/format";
+import { formatDuration, formatNumber, formatUsd } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
-import type { HairPackage } from "@/types/clinic";
+import type { HairPackage, Technique } from "@/types/clinic";
+
+const IMAGES: Record<Technique, string> = {
+  "DHI Sapphire": "/images/technique-dhi.jpg",
+  "FUE Micro": "/images/technique-fue.jpg",
+  "PRP Boost": "/images/technique-prp.jpg",
+};
 
 export function PackagesSection({
   d,
@@ -23,7 +29,6 @@ export function PackagesSection({
 }) {
   const { packageSlug, selectPackage } = useBooking();
   const p = d.packages;
-  const Forward = lang === "ar" ? ArrowLeft : ArrowRight;
 
   function choose(pkg: HairPackage) {
     selectPackage(pkg.slug, pkg.technique);
@@ -31,91 +36,69 @@ export function PackagesSection({
   }
 
   return (
-    <section id="techniques" className="border-b border-line py-20 sm:py-24 lg:py-32">
+    <section id="techniques" className="section">
       <div className="shell">
-        <SectionIntro index={p.index} label={p.eyebrow} accent={p.eyebrowAccent} title={p.title} lead={p.lead} />
+        <SectionIntro label={p.eyebrow} title={p.title} lead={p.lead} />
 
-        <div className="mt-14 grid gap-px border border-line bg-line md:grid-cols-3 lg:mt-20">
+        <div className="stagger mt-16 grid gap-x-8 gap-y-16 md:grid-cols-3 lg:mt-24 lg:gap-x-11">
           {packages.map((pkg, index) => {
             const selected = packageSlug === pkg.slug;
             const isPrp = pkg.technique === "PRP Boost";
-            const description =
-              lang === "ar" ? pkg.description : (p.copy[pkg.slug]?.description ?? pkg.description);
-            const kind = p.kinds[pkg.technique] ?? pkg.technique;
+            const description = lang === "ar" ? pkg.description : (p.copy[pkg.slug]?.description ?? pkg.description);
 
             return (
-              <article
-                key={pkg.id}
-                data-reveal
-                style={{ "--reveal-delay": `${index * 90}ms` } as CSSProperties}
-                className={`flex flex-col p-7 transition-colors duration-500 lg:p-9 ${
-                  selected ? "bg-band" : "bg-surface hover:bg-band/70"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <span className="label-en text-muted">N° 0{index + 1}</span>
-                  {selected ? (
-                    <span className="chip chip-dot border-ink">
-                      <Check size={11} strokeWidth={2} />
-                      {p.selectedCta}
-                    </span>
-                  ) : (
-                    <span className="label-en text-muted">{pkg.technique.split(" ")[0]}</span>
-                  )}
+              <article key={pkg.id} style={{ "--reveal-delay": `${(index % 3) * 110}ms` } as CSSProperties} data-reveal>
+                <div className="relative aspect-[4/5] overflow-hidden bg-band">
+                  <Image
+                    src={IMAGES[pkg.technique]}
+                    alt=""
+                    fill
+                    sizes="(min-width: 768px) 32vw, 100vw"
+                    className="object-cover"
+                  />
                 </div>
 
-                <h3 className="font-en mt-8 text-3xl font-medium tracking-[-0.03em] lg:text-4xl">{pkg.name}</h3>
-                <p className="label-en mt-2 text-muted">{kind}</p>
+                <div className="mt-5 flex items-baseline justify-between gap-4">
+                  <h3 className="font-en text-[22px] tracking-[-0.02em]">{pkg.name}</h3>
+                  <span className="text-sm text-muted">
+                    {p.fromLabel} <Ltr className="font-en text-ink">{formatUsd(pkg.price_usd)}</Ltr>
+                  </span>
+                </div>
+                <p className="mt-3 text-[15px] leading-[1.75] text-muted">{description}</p>
 
-                <p className="mt-6 min-h-24 text-sm leading-[1.95] text-muted">{description}</p>
-
-                <dl className="mt-6 border-t border-line text-sm">
-                  <div className="flex items-baseline justify-between gap-4 border-b border-line py-3.5">
-                    <dt className="shrink-0 text-muted">{p.graftLabel}</dt>
-                    <dd className="text-end font-medium">
+                <dl className="mt-5 text-sm">
+                  <div className="flex justify-between gap-4 border-t border-line py-3">
+                    <dt className="text-muted">{p.graftLabel}</dt>
+                    <dd>
                       {isPrp ? (
                         p.nonSurgical
                       ) : (
-                        <>
-                          <Ltr className="font-en">
-                            {formatNumber(pkg.min_grafts)} – {formatNumber(pkg.max_grafts)}
-                          </Ltr>{" "}
-                          {p.graftUnit}
-                        </>
+                        <Ltr className="font-en">
+                          {formatNumber(pkg.min_grafts)} – {formatNumber(pkg.max_grafts)}
+                        </Ltr>
                       )}
                     </dd>
                   </div>
-                  <div className="flex items-baseline justify-between gap-4 border-b border-line py-3.5">
-                    <dt className="shrink-0 text-muted">{p.durationLabel}</dt>
-                    <dd className="text-end">{pkg.duration_label}</dd>
+                  <div className="flex justify-between gap-4 border-y border-line py-3">
+                    <dt className="text-muted">{p.durationLabel}</dt>
+                    <dd className="text-end">{formatDuration(pkg.duration_label, lang)}</dd>
                   </div>
                 </dl>
 
-                <div className="mt-7 flex items-end justify-between gap-4">
-                  <div>
-                    <span className="label-en block text-muted">{p.fromLabel}</span>
-                    <span className="font-en mt-1.5 block text-3xl font-medium tracking-[-0.03em] lg:text-4xl">
-                      <Ltr>{formatUsd(pkg.price_usd)}</Ltr>
-                    </span>
-                  </div>
-                  <span className="pb-1 text-xs text-muted">{p.perSession}</span>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => choose(pkg)}
-                  aria-pressed={selected}
-                  className={`btn mt-8 w-full ${selected ? "btn-primary" : "btn-outline"}`}
-                >
+                <button type="button" onClick={() => choose(pkg)} aria-pressed={selected} className="link-line link-on mt-5 text-[15px]">
                   {selected ? p.selectedCta : p.selectCta}
-                  {selected ? <Check size={15} strokeWidth={1.6} /> : <Forward size={15} strokeWidth={1.6} />}
+                  {selected ? (
+                    <Check size={15} strokeWidth={1.6} />
+                  ) : (
+                    <ArrowUpRight size={15} strokeWidth={1.5} className="icon-flip" />
+                  )}
                 </button>
               </article>
             );
           })}
         </div>
 
-        <p className="mt-5 text-xs leading-6 text-muted">
+        <p className="mt-12 text-sm text-muted">
           {p.priceNote}
           {fallback ? ` ${p.fallbackNote}` : ""}
         </p>

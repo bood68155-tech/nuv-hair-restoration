@@ -1,55 +1,19 @@
+import { RevealWords } from "@/components/RevealWords";
+
 /**
- * Haven-style section intro.
- *
- * Big quiet headline, a full-width hairline, then the small square-dot label
- * on the left and the lead paragraph pushed into the right-hand columns.
+ * Editorial section intro: a large quiet headline, a full-width hairline, then
+ * a small square-dot label on the start side and the lead in the end columns.
  */
-export function SectionIntro({
-  index,
-  label,
-  accent,
-  title,
-  lead,
-  tone = "ink",
-}: {
-  index?: string;
-  label: string;
-  accent?: string;
-  title: string;
-  lead?: string;
-  tone?: "ink" | "canvas";
-}) {
-  const muted = tone === "canvas" ? "text-canvas/60" : "text-muted";
+export function SectionIntro({ label, title, lead }: { label: string; title: string; lead?: string }) {
   return (
-    <div data-reveal>
-      <h2 className={`display-lg max-w-[19ch] ${tone === "canvas" ? "text-canvas" : ""}`}>{title}</h2>
-
-      <div
-        className={`mt-8 h-px w-full sm:mt-10 ${tone === "canvas" ? "bg-canvas/25" : "bg-line"}`}
-        aria-hidden
-      />
-
-      <div className="mt-6 grid gap-5 sm:mt-7 lg:grid-cols-12 lg:gap-8">
-        <p className={`dot-heading lg:col-span-3 ${tone === "canvas" ? "text-canvas" : ""}`}>
-          {index ? (
-            <span className={`font-en me-2 ${muted}`}>({index})</span>
-          ) : null}
-          <span>{label}</span>
-        </p>
-
-        {lead ? (
-          <p
-            className={`max-w-[54ch] text-[15px] leading-[1.7] lg:col-span-6 lg:col-start-5 ${muted}`}
-          >
-            {lead}
-          </p>
-        ) : null}
-
-        {accent ? (
-          <p className={`label-en hidden lg:col-span-2 lg:col-start-11 lg:block lg:text-end ${muted}`}>
-            {accent}
-          </p>
-        ) : null}
+    <div>
+      <h2 className="display-lg max-w-[30ch]">
+        <RevealWords text={title} />
+      </h2>
+      <div className="rule mt-7 sm:mt-9" data-reveal="rule" aria-hidden />
+      <div className="mt-6 grid gap-5 sm:mt-8 lg:grid-cols-12 lg:gap-8" data-reveal>
+        <p className="dot-heading lg:col-span-5">{label}</p>
+        {lead ? <p className="lead lg:col-span-6 lg:col-start-6">{lead}</p> : null}
       </div>
     </div>
   );

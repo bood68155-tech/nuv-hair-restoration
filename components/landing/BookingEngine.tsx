@@ -17,7 +17,7 @@ import { useBooking } from "@/components/BookingProvider";
 import { Ltr } from "@/components/Ltr";
 import { SectionIntro } from "@/components/SectionIntro";
 import { DateInput } from "@/components/DateInput";
-import { formatDate, formatNumber, formatUsd } from "@/lib/format";
+import { formatDate, formatDuration, formatNumber, formatUsd } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import {
   NORWOOD_STAGES,
@@ -139,6 +139,7 @@ export function BookingEngine({
     technique,
     packageSlug,
     estimate,
+    slotRequest,
     toggleZone,
     selectPackage,
     setNorwoodStage,
@@ -169,6 +170,18 @@ export function BookingEngine({
   const [asking, setAsking] = useState(false);
   const [aiError, setAiError] = useState("");
   const [assistant, setAssistant] = useState<AiResponse | null>(null);
+
+  // Fill the form when the visitor takes the slot offered in the hero.
+  const [appliedRequest, setAppliedRequest] = useState(slotRequest);
+  if (slotRequest && slotRequest !== appliedRequest) {
+    setAppliedRequest(slotRequest);
+    setDoctorId(slotRequest.doctorId);
+    setDate(slotRequest.date);
+    setSlot(slotRequest.slot);
+    setErrors({});
+    setSuccess(null);
+    setStep(1);
+  }
 
   const sectionRef = useRef<HTMLElement>(null);
 
@@ -391,13 +404,13 @@ export function BookingEngine({
   const totalEstimateText = estimate ? costRangeText(estimate.min_cost_usd, estimate.max_cost_usd) : "—";
 
   return (
-    <section id="book" ref={sectionRef} className="scroll-mt-20 border-b border-line py-20 sm:py-24 lg:py-32">
+    <section id="book" ref={sectionRef} className="section">
       <div className="shell">
-        <SectionIntro index={b.index} label={b.eyebrow} accent={b.eyebrowAccent} title={b.title} lead={b.lead} />
+        <SectionIntro label={b.eyebrow} title={b.title} lead={b.lead} />
 
         <div className="mt-14 grid gap-px border border-line bg-line lg:mt-20 lg:grid-cols-12" data-reveal>
           {/* ------------------------------ Main panel ------------------------------ */}
-          <div className="bg-surface p-6 sm:p-9 lg:col-span-7 lg:p-12">
+          <div className={`bg-surface p-6 sm:p-9 lg:p-12 ${success ? "lg:col-span-12" : "lg:col-span-7"}`}>
             {success ? (
               <div className="rise flex min-h-[28rem] flex-col justify-center py-4">
                 <span className="flex h-12 w-12 items-center justify-center bg-ink text-canvas">
@@ -612,7 +625,7 @@ export function BookingEngine({
                       </select>
                       {effectivePackage ? (
                         <p className="mt-2 text-xs text-muted">
-                          {b.packageDuration}: {effectivePackage.duration_label}
+                          {b.packageDuration}: {formatDuration(effectivePackage.duration_label, lang)}
                           {packageSlug === null ? ` · ${b.autoFromEstimate}` : ""}
                         </p>
                       ) : null}

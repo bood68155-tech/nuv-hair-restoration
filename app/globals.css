@@ -15,7 +15,10 @@
   --accent-ink: #ffffff;
   --line: rgba(17, 17, 16, 0.14);
   --line-strong: rgba(17, 17, 16, 0.36);
-  --band: #f5f4f1;
+  --band: #f4f1ec;
+  --deep: #3a1f14;
+  --deep-ink: #fbf6ef;
+  --graft: #a4431c;
   --wash: rgba(17, 17, 16, 0.035);
   --success: #2f5d3a;
   --warning: #8a5a12;
@@ -35,6 +38,9 @@
   --line: rgba(241, 239, 233, 0.16);
   --line-strong: rgba(241, 239, 233, 0.4);
   --band: #1f1e1b;
+  --deep: #3a1f14;
+  --deep-ink: #fbf6ef;
+  --graft: #d9764a;
   --wash: rgba(241, 239, 233, 0.05);
   --success: #86c596;
   --warning: #e0b25f;
@@ -52,6 +58,9 @@
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);
   --color-band: var(--band);
+  --color-deep: var(--deep);
+  --color-deep-ink: var(--deep-ink);
+  --color-graft: var(--graft);
   --color-wash: var(--wash);
   --color-success: var(--success);
   --color-warning: var(--warning);
@@ -151,8 +160,8 @@
   .shell {
     width: 100%;
     margin-inline: auto;
-    max-width: 1560px;
-    padding-inline: clamp(1.25rem, 4vw, 4.5rem);
+    max-width: 1760px;
+    padding-inline: clamp(1.25rem, 3.05vw, 3.5rem);
   }
 
   .hairline-t {
@@ -164,15 +173,15 @@
 
   /* Editorial display type — quiet regular weight, tight leading. */
   .display-xl {
-    font-size: clamp(2.35rem, 5.3vw, 5rem);
-    line-height: 1.04;
-    letter-spacing: -0.03em;
+    font-size: clamp(2.25rem, 3.7vw, 4.25rem);
+    line-height: 1.14;
+    letter-spacing: -0.035em;
     font-weight: 400;
   }
   .display-lg {
-    font-size: clamp(1.85rem, 3.5vw, 3.35rem);
-    line-height: 1.08;
-    letter-spacing: -0.025em;
+    font-size: clamp(1.9rem, 3.35vw, 3.75rem);
+    line-height: 1.16;
+    letter-spacing: -0.03em;
     font-weight: 400;
   }
   .display-md {
@@ -181,28 +190,55 @@
     letter-spacing: -0.02em;
     font-weight: 400;
   }
-  html[dir="ltr"] .display-xl,
-  html[dir="ltr"] .display-lg,
-  html[dir="ltr"] .display-md {
-    letter-spacing: -0.03em;
+  /* Arabic letters join, so they keep their natural spacing and need more height. */
+  html[dir="rtl"] :is(.display-xl, .display-lg, .display-md, h1, h2, h3, h4) {
+    letter-spacing: 0;
+    line-height: 1.42;
+  }
+  html[dir="rtl"] .display-xl {
+    font-size: clamp(2rem, 3.3vw, 3.8rem);
+  }
+  html[dir="rtl"] .display-lg {
+    font-size: clamp(1.65rem, 2.9vw, 3.2rem);
   }
 
-  /* Haven-style dot heading: ■ About us */
+  .lead {
+    font-size: clamp(1.0625rem, 1.25vw, 1.3rem);
+    line-height: 1.55;
+    max-width: 62ch;
+  }
+  html[dir="rtl"] .lead {
+    font-size: clamp(1rem, 1.15vw, 1.2rem);
+    line-height: 1.95;
+  }
+
+  .section {
+    padding-top: clamp(6rem, 13vw, 14rem);
+    scroll-margin-top: -2rem;
+  }
+  #book.section {
+    padding-bottom: clamp(4rem, 7vw, 7rem);
+  }
+  .rule {
+    height: 1px;
+    background: var(--line);
+  }
+
+  /* Square-dot label: ■ About us */
   .dot-heading {
     display: inline-flex;
     align-items: flex-start;
     gap: 0.6rem;
-    font-size: 0.8125rem;
-    line-height: 1.4;
-    font-weight: 500;
+    font-size: 0.9375rem;
+    line-height: 1.5;
     color: var(--ink);
   }
   .dot-heading::before {
     content: "";
     flex: none;
-    width: 6px;
-    height: 6px;
-    margin-top: 0.45em;
+    width: 8px;
+    height: 8px;
+    margin-top: 0.48em;
     background: currentColor;
   }
 
@@ -229,7 +265,14 @@
   html[dir="rtl"] .link-line::after {
     transform-origin: right;
   }
-  .link-line:hover::after,
+  /* Actions keep the line visible and draw it back on hover. */
+  .link-on::after {
+    transform: scaleX(1);
+  }
+  .link-on:hover::after {
+    transform: scaleX(0.35);
+  }
+  .link-line:not(.link-on):hover::after,
   .link-line:focus-visible::after {
     transform: scaleX(1);
   }
@@ -239,7 +282,7 @@
     transform: scaleX(-1);
   }
 
-  /* Faint architectural blueprint grid used behind hero / scene slot */
+  /* Faint architectural blueprint grid used behind hero */
   .blueprint {
     background-image:
       linear-gradient(to right, var(--line) 1px, transparent 1px),
@@ -307,6 +350,10 @@
      segments and picker icon are hidden; the value and picker button are ours. */
   .date-hint {
     inset-inline-start: 0.85rem;
+  }
+  /* The hint is an LTR run, so in RTL it has to clear the picker icon on the left. */
+  html[dir="rtl"] .date-hint {
+    inset-inline-start: 2.5rem;
   }
   .date-native {
     padding-inline-end: 2.6rem;
@@ -448,9 +495,132 @@
     transform: scale(1.015);
   }
 
-  /* Haven-style rounded menu pill (the only rounded shape on the site). */
-  .menu-pill {
-    border-radius: 999px !important;
+  /* Headlines: each word rises out of its own line box. */
+  .word {
+    display: inline-block;
+    overflow: clip;
+    overflow-clip-margin: 0;
+    padding-block: 0.22em;
+    margin-block: -0.22em;
+    vertical-align: bottom;
+  }
+  .word > span {
+    display: inline-block;
+    transition: transform 0.95s cubic-bezier(0.16, 1, 0.3, 1) calc(var(--i) * 45ms);
+  }
+  html.reveal-ready [data-reveal="words"]:not(.is-visible),
+  html.reveal-ready [data-reveal="rule"]:not(.is-visible) {
+    opacity: 1;
+    transform: none;
+  }
+  html.reveal-ready [data-reveal="words"]:not(.is-visible) .word > span {
+    transform: translateY(125%);
+  }
+  [data-reveal="rule"] {
+    transform-origin: left;
+  }
+  html[dir="rtl"] [data-reveal="rule"] {
+    transform-origin: right;
+  }
+  html.reveal-ready [data-reveal="rule"]:not(.is-visible) {
+    transform: scaleX(0);
+  }
+
+  /* The picture is taller than its frame, so the drift never shows an edge. */
+  .parallax {
+    scale: 1.12;
+    translate: 0 var(--drift, 0%);
+  }
+
+  /* Technique columns step down one after another. */
+  @media (min-width: 768px) {
+    .stagger > :nth-child(3n + 2) {
+      margin-top: 2.25rem;
+    }
+    .stagger > :nth-child(3n) {
+      margin-top: 4.5rem;
+    }
+  }
+
+  /* Floating menu box: the one element that stays while the page scrolls. */
+  .menu-box {
+    position: fixed;
+    z-index: 50;
+    top: 34px;
+    left: 50%;
+    width: min(396px, calc(100vw - 13.5rem));
+    translate: -50% 0;
+    background: var(--band);
+    border-radius: 3px !important;
+    transition: width 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .menu-box.is-compact {
+    width: min(296px, calc(100vw - 13.5rem));
+  }
+  .menu-box.is-open {
+    width: min(396px, calc(100vw - 2.5rem));
+  }
+  .menu-panel {
+    display: grid;
+    grid-template-rows: 0fr;
+    visibility: hidden;
+    transition:
+      grid-template-rows 0.6s cubic-bezier(0.16, 1, 0.3, 1),
+      visibility 0s 0.6s;
+  }
+  .is-open .menu-panel {
+    grid-template-rows: 1fr;
+    visibility: visible;
+    transition-delay: 0s;
+  }
+  .menu-lines {
+    display: grid;
+    gap: 7px;
+    width: clamp(1.5rem, 5vw, 60px);
+  }
+  .menu-lines span {
+    height: 1px;
+    background: currentColor;
+    transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  .is-open .menu-lines span:first-child {
+    transform: translateY(4px);
+  }
+  .is-open .menu-lines span:last-child {
+    transform: translateY(-4px);
+  }
+
+  /* Month slider */
+  .range {
+    appearance: none;
+    display: block;
+    width: 100%;
+    height: 24px;
+    background: linear-gradient(to right, var(--ink) var(--fill), var(--line-strong) var(--fill)) center / 100% 1px no-repeat;
+    cursor: pointer;
+  }
+  html[dir="rtl"] .range {
+    background-image: linear-gradient(to left, var(--ink) var(--fill), var(--line-strong) var(--fill));
+  }
+  .range:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  .range::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 24px;
+    background: var(--ink);
+  }
+  .range::-moz-range-thumb {
+    width: 14px;
+    height: 24px;
+    border: 0;
+    background: var(--ink);
+  }
+
+  .faq summary::-webkit-details-marker {
+    display: none;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -464,10 +634,14 @@
       animation: none;
     }
     [data-reveal],
-    html.reveal-ready [data-reveal]:not(.is-visible) {
+    html.reveal-ready [data-reveal]:not(.is-visible),
+    html.reveal-ready [data-reveal="words"]:not(.is-visible) .word > span {
       opacity: 1 !important;
       transform: none !important;
       transition: none !important;
+    }
+    .parallax {
+      translate: none;
     }
     * {
       transition-duration: 0.01ms !important;

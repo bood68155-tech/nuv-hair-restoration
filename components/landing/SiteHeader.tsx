@@ -1,135 +1,111 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { ArrowUpRight, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { LanguageToggle } from "@/components/LanguageToggle";
 import type { Dictionary, Lang } from "@/lib/i18n";
+import { landing } from "@/lib/landing";
 
 /**
- * Haven-style quiet header: wordmark left, a single centred menu pill, and a
- * plain talk/book link on the right. The pill opens a full-screen editorial
- * menu instead of a crowded navigation bar.
+ * The wordmark and the booking link sit on the page and scroll away with it.
+ * Only the centred menu box stays: it narrows after the first scroll and opens
+ * downwards into the navigation list.
  */
 export function SiteHeader({ d, lang }: { d: Dictionary; lang: Lang }) {
+  const t = landing[lang];
   const [open, setOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+
   const links = [
     { href: "#about", label: d.nav.about },
     { href: "#techniques", label: d.nav.techniques },
     { href: "#calculator", label: d.nav.calculator },
     { href: "#results", label: d.nav.results },
+    { href: "#questions", label: t.faqLabel },
     { href: "#book", label: d.nav.book },
   ];
 
   useEffect(() => {
+    const onScroll = () => setCompact(window.scrollY > 80);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+      if (event.key !== "Escape") return;
+      setOpen(false);
+      toggle.current?.focus();
+    };
+    const onPointer = (event: PointerEvent) => {
+      if (!box.current?.contains(event.target as Node)) setOpen(false);
     };
     document.addEventListener("keydown", onKey);
-    const previous = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    document.addEventListener("pointerdown", onPointer);
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previous;
+      document.removeEventListener("pointerdown", onPointer);
     };
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-50 border-b border-line bg-canvas">
-      <div className="shell grid h-16 grid-cols-[1fr_auto_1fr] items-center gap-3 lg:h-20">
-        <a href="#top" className="flex shrink-0 items-center gap-3" aria-label={d.brand.full}>
-          <span className="font-en text-[24px] font-semibold leading-none tracking-[-0.05em] lg:text-[26px]">
-            NUV
-          </span>
-          <span className="hidden border-s border-line ps-3 md:block">
-            <span className="block text-[12px] font-medium leading-tight">{d.brand.full}</span>
-            <span className="label-en mt-1 block text-muted">{d.brand.tagline}</span>
-          </span>
+    <header>
+      <div className="shell absolute inset-x-0 top-0 z-40 flex h-[108px] items-center justify-between sm:h-[116px]">
+        <a href="#top" className="font-en text-[26px] font-semibold leading-none tracking-[-0.06em]" aria-label={d.brand.full}>
+          NUV
         </a>
-
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          aria-controls="site-menu"
-          aria-label={d.nav.menu}
-          className="menu-pill group inline-flex h-10 items-center gap-3 border border-line px-4 text-[13px] font-medium transition-colors hover:border-line-strong sm:px-5"
-        >
-          <span>{open ? <X size={15} strokeWidth={1.5} /> : d.nav.menu}</span>
-          <span className="flex w-6 flex-col gap-[3px]" aria-hidden>
-            <span className="h-px w-full bg-ink" />
-            <span className="h-px w-full bg-ink" />
-            <span className="h-px w-full bg-ink" />
+        <div className="flex items-center gap-5">
+          <span className="hidden sm:block">
+            <LanguageToggle lang={lang} label={d.nav.langLabel} />
           </span>
-        </button>
-
-        <div className="flex items-center justify-end gap-3 sm:gap-5">
-          <LanguageToggle lang={lang} label={d.nav.langLabel} />
-          <a
-            href="#book"
-            onClick={() => setOpen(false)}
-            className="link-line hidden text-sm text-ink sm:inline-flex"
-          >
-            {d.nav.book}
-            <ArrowUpRight size={13} strokeWidth={1.6} />
+          <a href="#book" className="link-line text-[15px]">
+            {t.talk}
           </a>
         </div>
       </div>
 
-      {open ? (
-        <div
-          id="site-menu"
-          className="fixed inset-x-0 bottom-0 top-16 z-40 overflow-y-auto border-t border-line bg-canvas lg:top-20"
+      <div ref={box} className={`menu-box ${compact ? "is-compact" : ""} ${open ? "is-open" : ""}`}>
+        <button
+          ref={toggle}
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          aria-controls="site-menu"
+          className="flex h-10 w-full items-center justify-between gap-6 px-4 text-[15px]"
         >
-          <div className="shell grid min-h-full gap-12 py-10 lg:grid-cols-12 lg:py-16">
-            <nav className="lg:col-span-8" aria-label={d.nav.menu}>
-              <ul>
-                {links.map((link, index) => (
-                  <li key={link.href} className="border-b border-line">
-                    <a
-                      href={link.href}
-                      onClick={() => setOpen(false)}
-                      className="group flex items-baseline justify-between gap-6 py-5 sm:py-6"
-                    >
-                      <span className="flex items-baseline gap-4 sm:gap-6">
-                        <span className="label-en text-muted">0{index + 1}</span>
-                        <span className="display-md transition-opacity group-hover:opacity-60">
-                          {link.label}
-                        </span>
-                      </span>
-                      <ArrowUpRight
-                        size={18}
-                        strokeWidth={1.4}
-                        className="icon-flip shrink-0 text-muted transition-transform duration-500 group-hover:-translate-y-1"
-                      />
+          <span>{open ? t.close : d.nav.menu}</span>
+          <span className="menu-lines" aria-hidden>
+            <span />
+            <span />
+          </span>
+        </button>
+        <div id="site-menu" className="menu-panel" inert={!open}>
+          <div className="min-h-0 overflow-hidden">
+            <nav aria-label={d.nav.menu} className="px-4 pb-4 pt-5">
+              <ul className="space-y-1">
+                {links.map((link) => (
+                  <li key={link.href}>
+                    <a href={link.href} onClick={() => setOpen(false)} className="block py-1 text-[22px] leading-snug transition-opacity hover:opacity-50">
+                      {link.label}
                     </a>
                   </li>
                 ))}
               </ul>
-            </nav>
-
-            <div className="flex flex-col justify-between gap-10 border-t border-line pt-8 lg:col-span-3 lg:col-start-10 lg:border-t-0 lg:pt-0">
-              <div>
-                <p className="dot-heading text-muted">{d.brand.full}</p>
-                <p className="mt-4 max-w-xs text-sm leading-7 text-muted">{d.footer.tagline}</p>
-              </div>
-              <div className="space-y-3">
-                <a
-                  href="/admin"
-                  className="link-line flex text-sm text-ink"
-                  aria-label={d.nav.admin}
-                >
+              <div className="mt-7 flex items-center justify-between gap-4 border-t border-line pt-4 text-sm">
+                <a href="/admin" className="link-line">
                   {d.nav.admin}
-                  <ArrowUpRight size={13} strokeWidth={1.6} />
+                  <ArrowUpRight size={13} strokeWidth={1.6} className="icon-flip" />
                 </a>
-                <a href="#book" onClick={() => setOpen(false)} className="link-line flex text-sm text-ink">
-                  {d.hero.primaryCta}
-                </a>
+                <LanguageToggle lang={lang} label={d.nav.langLabel} />
               </div>
-            </div>
+            </nav>
           </div>
         </div>
-      ) : null}
+      </div>
     </header>
   );
 }

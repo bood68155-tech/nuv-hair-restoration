@@ -69,3 +69,17 @@ export function addDaysISO(iso: string, days: number): string {
 export function monthKey(date: Date = new Date()): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
 }
+
+const DURATION_WORDS: [string, string][] = [
+  ["جلسة واحدة", "One session"],
+  ["جلسات", "sessions"],
+  ["ساعات", "hours"],
+  ["ساعة", "hour"],
+  ["دقيقة", "minutes"],
+];
+
+/** Package durations are stored in Arabic; swap the usual words for the English page. */
+export function formatDuration(label: string, lang: Lang): string {
+  if (lang === "ar") return label;
+  return DURATION_WORDS.reduce((text, [ar, en]) => text.replace(ar, en), label);
+}

@@ -21,24 +21,6 @@ export function detectIntent(message: string): AssistantIntent {
   return "general";
 }
 
-/** Clinical starting zones for each Norwood stage (used when the user gives no zones). */
-export function defaultZonesForStage(stage: NorwoodStage | undefined): SelectableZone[] {
-  switch (stage) {
-    case "NW1":
-    case "NW2":
-    case "NW3":
-      return ["hairline"];
-    case "NW4":
-    case "NW5":
-      return ["hairline", "mid-scalp"];
-    case "NW6":
-    case "NW7":
-      return ["hairline", "mid-scalp", "crown"];
-    default:
-      return ["hairline", "mid-scalp"];
-  }
-}
-
 export interface SlotContext {
   date: string;
   slot: string;

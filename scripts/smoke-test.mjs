@@ -76,11 +76,14 @@ try {
   );
   check("Home: both EN and ع switch options", home.text.includes(">EN<") && home.text.includes(">ع<"));
   check("Home: sections present", ["about", "techniques", "calculator", "scene", "results", "book"].every((id) => home.text.includes(`id="${id}"`)));
-  check("Home: 3D scene slot mount point", home.text.includes('id="hair-clinic-scene-slot"') && home.text.includes("data-ready-for"));
+  check("Home: 3D scalp mount point", home.text.includes('id="hair-clinic-scene-slot"') && home.text.includes("data-ready-for"));
   check("Home: package data from DB", home.text.includes("DHI Sapphire") && home.text.includes("FUE Micro") && home.text.includes("PRP Boost"));
   check("Home: no hero image generation error", home.text.includes("/images/hero-portrait.png") || home.text.includes("hero-portrait"));
   const img = await fetch(`${BASE}/images/hero-portrait.png`);
   check("GET /images/hero-portrait.png → 200 image", img.status === 200 && (img.headers.get("content-type") ?? "").startsWith("image/"));
+
+  const model = await fetch(`${BASE}/models/scalp.glb`);
+  check("GET /models/scalp.glb → 200", model.status === 200, model.status);
 
   /* ------------------------------ Admin entry (no password) ------------------------------ */
   const admin = await call("/admin");
@@ -221,6 +224,14 @@ try {
   check("POST booking (new patient) → 201 pending", createA.res.status === 201 && createA.body?.status === "pending" && createA.body?.patient_created === true, JSON.stringify(createA.body).slice(0, 200));
   const apptA = createA.body;
   if (apptA?.id) created.appointmentIds.push(apptA.id);
+  const track = await post("/api/track", { reference: apptA?.id, phone: PHONE_A });
+  check(
+    "Track: reference + phone → status without personal data",
+    track.res.status === 200 && track.body?.status === "pending" && !("phone" in track.body) && !("patient_name" in track.body),
+    JSON.stringify(track.body),
+  );
+  const trackWrong = await post("/api/track", { reference: apptA?.id, phone: PHONE_B });
+  check("Track: wrong phone → 404", trackWrong.res.status === 404, trackWrong.res.status);
   check("Booking: date serialised YYYY-MM-DD", apptA?.appointment_date === testDate, apptA?.appointment_date);
 
   const conflict = await post("/api/bookings", {

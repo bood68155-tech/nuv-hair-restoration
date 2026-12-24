@@ -1,220 +1,231 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { useState } from "react";
+import { ArrowUpRight, Check } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
+import { ScalpViewer } from "@/components/landing/ScalpViewer";
 import { Ltr } from "@/components/Ltr";
 import { SectionIntro } from "@/components/SectionIntro";
-import { PRP_SESSION_USD, TECHNIQUE_RATES, ZONE_RANGES } from "@/lib/estimate";
+import { defaultZonesForStage, PRP_SESSION_USD, TECHNIQUE_RATES, ZONE_RANGES } from "@/lib/estimate";
 import { formatNumber, formatUsd } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
-import {
-  NORWOOD_STAGES,
-  SELECTABLE_ZONES,
-  TECHNIQUES,
-  type NorwoodStage,
-  type SelectableZone,
-} from "@/types/clinic";
+import { landing } from "@/lib/landing";
+import type { ScalpView } from "@/lib/scalpScene";
+import { NORWOOD_STAGES, SELECTABLE_ZONES, TECHNIQUES, type NorwoodStage } from "@/types/clinic";
 
-const STAGE_OPTIONS = NORWOOD_STAGES.filter((stage) => stage !== "NW1") as Exclude<NorwoodStage, "NW1">[];
+const STAGES = NORWOOD_STAGES.filter((stage) => stage !== "NW1") as Exclude<NorwoodStage, "NW1">[];
+const VIEWS: ScalpView[] = ["front", "side", "top", "back"];
+
+/** Index into the phase labels for a month on the slider. */
+function phaseOf(month: number): number {
+  if (month === 0) return 0;
+  if (month < 3) return 1;
+  if (month < 6) return 2;
+  return month < 11 ? 3 : 4;
+}
 
 export function GraftCalculator({ d, lang }: { d: Dictionary; lang: Lang }) {
-  const { zones, norwoodStage, technique, estimate, toggleZone, setNorwoodStage, setTechnique } = useBooking();
+  const { zones, norwoodStage, technique, estimate, toggleZone, setZones, setNorwoodStage, setTechnique } = useBooking();
+  const [month, setMonth] = useState(0);
+  const [view, setView] = useState<ScalpView>("front");
   const c = d.calculator;
-  const Forward = lang === "ar" ? ArrowLeft : ArrowRight;
+  const s = landing[lang].scalp;
   const isPrp = technique === "PRP Boost";
 
-  const costMin = estimate?.min_cost_usd ?? null;
-  const costMax = estimate?.max_cost_usd ?? null;
-  const costText =
-    costMin === null
-      ? "—"
-      : costMax === null || costMin === costMax
-        ? formatUsd(costMin)
-        : `${formatUsd(costMin)} – ${formatUsd(costMax)}`;
+  const cost = !estimate
+    ? "—"
+    : estimate.min_cost_usd === null || estimate.min_cost_usd === estimate.max_cost_usd
+      ? formatUsd(estimate.min_cost_usd)
+      : `${formatUsd(estimate.min_cost_usd)} – ${formatUsd(estimate.max_cost_usd)}`;
 
-  const zoneToggle = (zone: SelectableZone) => {
-    const active = zones.includes(zone);
-    return (
-      <button
-        key={zone}
-        type="button"
-        aria-pressed={active}
-        onClick={() => toggleZone(zone)}
-        className={`flex flex-col items-start border p-4 text-start transition-all duration-300 sm:p-5 ${
-          active
-            ? "border-ink bg-ink text-canvas"
-            : "border-line bg-surface hover:border-line-strong"
-        }`}
-      >
-        <span className="flex w-full items-center justify-between gap-2">
-          <span className={`label-en ${active ? "text-canvas/70" : "text-muted"}`}>{zone}</span>
-          {active ? (
-            <Check size={14} strokeWidth={2} />
-          ) : (
-            <span className="block h-3.5 w-3.5 border border-current opacity-30" aria-hidden />
-          )}
-        </span>
-        <span className="mt-3 text-base font-medium">{c.zones[zone]}</span>
-        <span className={`mt-1.5 text-xs ${active ? "text-canvas/70" : "text-muted"}`}>
-          <Ltr className="font-en">
-            {formatNumber(ZONE_RANGES[zone].min)} – {formatNumber(ZONE_RANGES[zone].max)}
-          </Ltr>{" "}
-          {c.graftsUnit}
-        </span>
-      </button>
-    );
-  };
+  function pickStage(stage: Exclude<NorwoodStage, "NW1">) {
+    if (norwoodStage === stage) {
+      setNorwoodStage(null);
+      return;
+    }
+    setNorwoodStage(stage);
+    if (zones.length === 0) setZones(defaultZonesForStage(stage));
+  }
 
   return (
-    <section id="calculator" className="border-b border-line py-20 sm:py-24 lg:py-32">
+    <section id="calculator" className="section">
       <div className="shell">
-        <SectionIntro index={c.index} label={c.eyebrow} accent={c.eyebrowAccent} title={c.title} lead={c.lead} />
+        <SectionIntro label={c.eyebrow} title={c.title} lead={c.lead} />
 
-        <div className="mt-14 grid border border-line lg:mt-20 lg:grid-cols-12">
+        <div className="mt-14 grid gap-px bg-line lg:mt-20 lg:grid-cols-12">
+          {/* 3D scalp */}
+          <div id="scene" className="flex flex-col bg-band lg:col-span-7">
+            <div className="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 text-sm sm:px-7 sm:pt-6">
+              <p className="text-muted">{s.hint}</p>
+              <div className="flex gap-4">
+                {VIEWS.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={view === item}
+                    onClick={() => setView(item)}
+                    className={`border-b pb-0.5 transition-colors ${view === item ? "border-ink" : "border-transparent text-muted hover:text-ink"}`}
+                  >
+                    {s.views[item]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="relative min-h-[380px] flex-1 sm:min-h-[520px]">
+              <ScalpViewer
+                stage={norwoodStage ?? "NW4"}
+                zones={zones}
+                month={month}
+                view={view}
+                label={`${c.eyebrow}: ${norwoodStage ?? "NW4"}`}
+                loadingText={s.loading}
+                failedText={s.failed}
+                onZone={toggleZone}
+              />
+            </div>
+
+            <div className="px-5 pb-5 sm:px-7 sm:pb-7">
+              <div className="flex items-baseline justify-between gap-4 text-sm">
+                <label htmlFor="scalp-month">
+                  {s.month} <span className="font-en tabular-nums">{month}</span>
+                </label>
+                <span className="text-muted">{s.phases[phaseOf(month)]}</span>
+              </div>
+              <input
+                id="scalp-month"
+                type="range"
+                min={0}
+                max={12}
+                step={1}
+                value={month}
+                disabled={zones.length === 0}
+                aria-label={s.monthLabel}
+                aria-valuetext={`${s.month} ${month}: ${s.phases[phaseOf(month)]}`}
+                onChange={(event) => setMonth(Number(event.target.value))}
+                className="range mt-3"
+                style={{ "--fill": `${(month / 12) * 100}%` } as React.CSSProperties}
+              />
+              <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted">
+                <span className="flex items-center gap-2"><i className="h-2 w-2 bg-graft" aria-hidden />{s.planned}</span>
+                <span className="flex items-center gap-2"><i className="h-2 w-2 bg-line-strong" aria-hidden />{s.open}</span>
+                <span>{s.note}</span>
+              </div>
+            </div>
+          </div>
+
           {/* Controls */}
-          <div className="p-6 sm:p-9 lg:col-span-7 lg:p-12">
+          <div className="space-y-9 bg-canvas py-8 lg:col-span-5 lg:py-1 lg:ps-10">
             <fieldset>
-              <legend className="flex w-full items-baseline justify-between gap-4 text-sm font-medium">
-                <span>{c.stepZone}</span>
-                <span className="label-en text-muted">{c.selectionHint}</span>
-              </legend>
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">{SELECTABLE_ZONES.map(zoneToggle)}</div>
+              <legend className="text-sm text-muted">{c.stepStage}</legend>
+              <div className="mt-3 grid grid-cols-6 border border-line">
+                {STAGES.map((stage) => (
+                  <button
+                    key={stage}
+                    type="button"
+                    aria-pressed={norwoodStage === stage}
+                    aria-label={`${stage}: ${c.stages[stage]}`}
+                    onClick={() => pickStage(stage)}
+                    className={`font-en border-s border-line py-3.5 text-[15px] transition-colors first:border-s-0 ${
+                      norwoodStage === stage ? "bg-ink text-canvas" : "hover:bg-band"
+                    }`}
+                  >
+                    {stage.slice(2)}
+                  </button>
+                ))}
+              </div>
+              <p className="mt-2.5 min-h-5 text-sm">
+                {norwoodStage && norwoodStage !== "NW1" ? c.stages[norwoodStage] : ""}
+              </p>
             </fieldset>
 
-            <fieldset className="mt-10">
-              <legend className="text-sm font-medium">{c.stepStage}</legend>
-              <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {STAGE_OPTIONS.map((stage) => {
-                  const active = norwoodStage === stage;
+            <fieldset>
+              <legend className="text-sm text-muted">{c.stepZone}</legend>
+              <div className="mt-2">
+                {SELECTABLE_ZONES.map((zone) => {
+                  const active = zones.includes(zone);
                   return (
                     <button
-                      key={stage}
+                      key={zone}
                       type="button"
                       aria-pressed={active}
-                      onClick={() => setNorwoodStage(active ? null : stage)}
-                      className={`border p-4 text-start transition-all duration-300 ${
-                        active
-                          ? "border-ink bg-ink text-canvas"
-                          : "border-line bg-surface hover:border-line-strong"
-                      }`}
+                      onClick={() => toggleZone(zone)}
+                      className="flex w-full items-center gap-3 border-b border-line py-3.5 text-start text-[15px] transition-colors hover:bg-band"
                     >
-                      <span className="font-en block text-lg font-medium leading-none">{stage}</span>
-                      <span className={`mt-2 block text-xs leading-5 ${active ? "text-canvas/70" : "text-muted"}`}>
-                        {c.stages[stage]}
+                      <span className={`grid h-4 w-4 shrink-0 place-items-center border ${active ? "border-ink bg-ink text-canvas" : "border-line-strong"}`}>
+                        {active ? <Check size={11} strokeWidth={2.5} /> : null}
                       </span>
+                      {c.zones[zone]}
+                      <Ltr className="font-en ms-auto text-sm text-muted">
+                        {formatNumber(ZONE_RANGES[zone].min)} – {formatNumber(ZONE_RANGES[zone].max)}
+                      </Ltr>
                     </button>
                   );
                 })}
               </div>
             </fieldset>
 
-            <fieldset className="mt-10">
-              <legend className="text-sm font-medium">{c.stepTechnique}</legend>
-              <div className="mt-5 grid gap-3 sm:grid-cols-3">
+            <fieldset>
+              <legend className="text-sm text-muted">{c.stepTechnique}</legend>
+              <div className="mt-2">
                 {TECHNIQUES.map((item) => {
                   const active = technique === item;
-                  const rateValue =
-                    item === "PRP Boost"
-                      ? formatUsd(PRP_SESSION_USD)
-                      : `≈ ${formatUsd(TECHNIQUE_RATES[item].perGraft)}`;
-                  const rateUnit = item === "PRP Boost" ? c.perSession : c.perGraft;
+                  const prp = item === "PRP Boost";
                   return (
                     <button
                       key={item}
                       type="button"
                       aria-pressed={active}
                       onClick={() => setTechnique(item)}
-                      className={`border p-4 text-start transition-all duration-300 ${
-                        active
-                          ? "border-ink bg-ink text-canvas"
-                          : "border-line bg-surface hover:border-line-strong"
-                      }`}
+                      className="flex w-full items-center gap-3 border-b border-line py-3.5 text-start text-[15px] transition-colors hover:bg-band"
                     >
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="font-en text-sm font-medium">{item}</span>
-                        {active ? (
-                          <Check size={14} strokeWidth={2} />
-                        ) : (
-                          <span className="block h-3.5 w-3.5 border border-current opacity-30" aria-hidden />
-                        )}
+                      <span className={`grid h-4 w-4 shrink-0 place-items-center border ${active ? "border-ink" : "border-line-strong"}`}>
+                        {active ? <span className="h-2 w-2 bg-ink" /> : null}
                       </span>
-                      <span className={`mt-2 block text-xs ${active ? "text-canvas/70" : "text-muted"}`}>
-                        <Ltr className="font-en">{rateValue}</Ltr> {rateUnit}
+                      <span className="font-en">{item}</span>
+                      <span className="ms-auto text-sm text-muted">
+                        <Ltr className="font-en">
+                          {prp ? formatUsd(PRP_SESSION_USD) : `≈ $${TECHNIQUE_RATES[item].perGraft.toFixed(2)}`}
+                        </Ltr>{" "}
+                        {prp ? c.perSession : c.perGraft}
                       </span>
                     </button>
                   );
                 })}
               </div>
-              <p className="mt-4 text-xs text-muted">{c.techniqueNote}</p>
             </fieldset>
           </div>
+        </div>
 
-          {/* Result panel — dark architectural contrast block */}
-          <div className="flex flex-col justify-between gap-10 border-t border-line bg-ink p-6 text-canvas sm:p-9 lg:col-span-5 lg:border-s lg:border-t-0 lg:p-12">
-            <div>
-              <div className="flex items-center justify-between gap-4">
-                <span className="label-en text-canvas/60">{isPrp ? c.costLabel : c.resultLabel}</span>
-                <span className="label-en text-canvas/60">{technique}</span>
-              </div>
-
-              {estimate ? (
-                isPrp ? (
-                  <div className="mt-8">
-                    <span className="font-en block text-5xl font-medium tracking-[-0.04em] sm:text-6xl xl:text-7xl">
-                      <Ltr>{formatUsd(PRP_SESSION_USD)}</Ltr>
-                    </span>
-                    <span className="mt-2 block text-sm text-canvas/60">{c.perSession}</span>
-                    <p className="mt-8 border-t border-canvas/20 pt-6 text-sm leading-7 text-canvas/70">{c.prpNote}</p>
-                  </div>
-                ) : (
-                  <>
-                    <div className="mt-7">
-                      <div className="text-5xl font-medium tracking-[-0.04em] sm:text-6xl xl:text-7xl">
-                        <Ltr className="font-en inline-flex items-baseline gap-x-3">
-                          <span>{formatNumber(estimate.min_grafts)}</span>
-                          <span className="text-3xl text-canvas/40">–</span>
-                          <span>{formatNumber(estimate.max_grafts)}</span>
-                        </Ltr>
-                      </div>
-                      <span className="mt-3 block text-sm text-canvas/60">
-                        {c.graftsUnit} · {c.resultMin} / {c.resultMax}
-                      </span>
-                    </div>
-                    <div className="mt-8 border-t border-canvas/20 pt-6">
-                      <span className="label-en text-canvas/60">{c.costLabel}</span>
-                      <p className="font-en mt-2 text-2xl font-medium tracking-tight sm:text-3xl">
-                        <Ltr>{costText}</Ltr>
-                      </p>
-                      <p className="mt-3 text-xs leading-6 text-canvas/60">{c.costNote}</p>
-                    </div>
-                  </>
-                )
-              ) : (
-                <p className="mt-8 max-w-xs text-lg leading-9 text-canvas/70">{c.empty}</p>
-              )}
-            </div>
-
-            <div>
-              {estimate ? (
-                <p className="mb-4 flex items-center gap-2 text-xs text-canvas/70">
-                  <Check size={14} strokeWidth={2} />
-                  {c.transferred}
+        {/* Result */}
+        <div className="grid gap-8 bg-deep p-6 text-deep-ink sm:p-8 lg:grid-cols-12 lg:items-end lg:p-10" aria-live="polite">
+          {estimate ? (
+            <>
+              <div className="lg:col-span-5">
+                <p className="text-sm opacity-70">{isPrp ? c.costLabel : `${c.resultLabel} (${c.graftsUnit})`}</p>
+                <p className="font-en mt-2 text-4xl tracking-[-0.045em] tabular-nums sm:text-6xl">
+                  <Ltr>
+                    {isPrp ? cost : `${formatNumber(estimate.min_grafts)} – ${formatNumber(estimate.max_grafts)}`}
+                  </Ltr>
                 </p>
-              ) : null}
-              <a
-                href="#book"
-                aria-disabled={!estimate}
-                className={`btn btn-wrap w-full ${
-                  estimate
-                    ? "border-canvas bg-canvas text-ink hover:bg-canvas/90"
-                    : "pointer-events-none border-canvas/40 text-canvas opacity-40"
-                }`}
-              >
+              </div>
+              <div className="lg:col-span-4">
+                {isPrp ? null : (
+                  <>
+                    <p className="text-sm opacity-70">{c.costLabel}</p>
+                    <p className="font-en mt-2 text-2xl tracking-[-0.03em] tabular-nums"><Ltr>{cost}</Ltr></p>
+                  </>
+                )}
+                <p className="mt-2 text-xs leading-5 opacity-70">{isPrp ? c.prpNote : c.costNote}</p>
+              </div>
+              <a href="#book" className="btn btn-wrap bg-deep-ink text-deep lg:col-span-3">
                 {c.cta}
-                <Forward size={16} strokeWidth={1.6} />
+                <ArrowUpRight size={16} strokeWidth={1.6} className="icon-flip shrink-0" />
               </a>
-            </div>
-          </div>
+            </>
+          ) : (
+            <p className="text-lg lg:col-span-12">{c.empty}</p>
+          )}
         </div>
       </div>
     </section>

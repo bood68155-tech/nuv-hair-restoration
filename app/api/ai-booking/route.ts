@@ -3,12 +3,12 @@ import { getSql } from "@/lib/db";
 import { findAlternativeSlots, hasActiveConflict } from "@/lib/appointments";
 import {
   buildAssistantAnswer,
-  defaultZonesForStage,
   detectIntent,
   estimateGrafts,
   recommendTechnique,
   type SlotContext,
 } from "@/lib/assistant";
+import { defaultZonesForStage } from "@/lib/estimate";
 import { todayISO } from "@/lib/format";
 import { aiBookingSchema } from "@/lib/validation";
 import type { HairPackage, SelectableZone, Technique } from "@/types/clinic";

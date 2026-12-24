@@ -14,12 +14,21 @@ import type {
  * The calculator, the package cards and the booking engine all read/write
  * the same selection, so estimates flow straight into the booking form.
  */
+/** A slot picked outside the form (the "next free consultation" card). */
+export interface SlotRequest {
+  doctorId: string;
+  date: string;
+  slot: string;
+}
+
 interface BookingContextValue {
   zones: SelectableZone[];
   norwoodStage: NorwoodStage | null;
   technique: Technique;
   packageSlug: string | null;
   estimate: GraftEstimate | null;
+  slotRequest: SlotRequest | null;
+  requestSlot: (request: SlotRequest) => void;
   toggleZone: (zone: SelectableZone) => void;
   setZones: (zones: SelectableZone[]) => void;
   setNorwoodStage: (stage: NorwoodStage | null) => void;
@@ -36,6 +45,10 @@ export function BookingProvider({ children }: { children: ReactNode }) {
   const [norwoodStage, setNorwoodStage] = useState<NorwoodStage | null>(null);
   const [technique, setTechnique] = useState<Technique>("DHI Sapphire");
   const [packageSlug, setPackageSlug] = useState<string | null>(null);
+
+  const [slotRequest, setSlotRequest] = useState<SlotRequest | null>(null);
+
+  const requestSlot = useCallback((request: SlotRequest) => setSlotRequest({ ...request }), []);
 
   const toggleZone = useCallback((zone: SelectableZone) => {
     setZonesState((current) =>
@@ -74,6 +87,8 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       technique,
       packageSlug,
       estimate,
+      slotRequest,
+      requestSlot,
       toggleZone,
       setZones: setZonesState,
       setNorwoodStage,
@@ -82,7 +97,7 @@ export function BookingProvider({ children }: { children: ReactNode }) {
       applyDraft,
       reset,
     }),
-    [zones, norwoodStage, technique, packageSlug, estimate, toggleZone, selectPackage, applyDraft, reset],
+    [zones, norwoodStage, technique, packageSlug, estimate, slotRequest, requestSlot, toggleZone, selectPackage, applyDraft, reset],
   );
 
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;
