@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { LoaderCircle, Plus, Search, X } from "lucide-react";
+import { Ltr } from "@/components/Ltr";
 import {
   EmptyRow,
   EmptyState,
@@ -58,6 +59,20 @@ const EMPTY_FORM: PatientForm = {
   surgeon_notes: "",
 };
 
+function toForm(patient: Patient): PatientForm {
+  return {
+    full_name: patient.full_name,
+    phone: patient.phone,
+    email: patient.email ?? "",
+    age: patient.age === null ? "" : String(patient.age),
+    norwood_stage: patient.norwood_stage,
+    donor_density: patient.donor_density ?? "",
+    allergies: patient.allergies ?? "",
+    chronic_conditions: patient.chronic_conditions ?? "",
+    surgeon_notes: patient.surgeon_notes ?? "",
+  };
+}
+
 const PHONE_RE = /^\+?[0-9\s\-()]{7,20}$/;
 
 export function PatientsTab({ d, lang, patients, appointments, reload, focusPatientId = null }: Props) {
@@ -67,14 +82,15 @@ export function PatientsTab({ d, lang, patients, appointments, reload, focusPati
 
   const [query, setQuery] = useState("");
   const [stageFilter, setStageFilter] = useState("");
-  const [form, setForm] = useState<PatientForm>(EMPTY_FORM);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(false);
+  // Arriving from a visit or from search opens that patient's file straight away.
+  const [arrived] = useState(() => patients.find((item) => item.id === focusPatientId) ?? null);
+  const [form, setForm] = useState<PatientForm>(() => (arrived ? toForm(arrived) : EMPTY_FORM));
+  const [editingId, setEditingId] = useState<string | null>(arrived?.id ?? null);
+  const [showForm, setShowForm] = useState(arrived !== null);
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<NoticeState>(null);
   const formRef = useRef<HTMLFormElement>(null);
-  const handledFocusRef = useRef<string | null>(null);
 
   const plans = useMemo(() => {
     const map = new Map<string, PatientPlan>();
@@ -118,31 +134,11 @@ export function PatientsTab({ d, lang, patients, appointments, reload, focusPati
 
   function openEdit(patient: Patient) {
     setEditingId(patient.id);
-    setForm({
-      full_name: patient.full_name,
-      phone: patient.phone,
-      email: patient.email ?? "",
-      age: patient.age === null ? "" : String(patient.age),
-      norwood_stage: patient.norwood_stage,
-      donor_density: patient.donor_density ?? "",
-      allergies: patient.allergies ?? "",
-      chronic_conditions: patient.chronic_conditions ?? "",
-      surgeon_notes: patient.surgeon_notes ?? "",
-    });
+    setForm(toForm(patient));
     setErrors({});
     setNotice(null);
     setShowForm(true);
   }
-
-  // Arriving from an appointment row: open that patient's file once.
-  useEffect(() => {
-    if (!focusPatientId || handledFocusRef.current === focusPatientId) return;
-    const patient = patients.find((item) => item.id === focusPatientId);
-    if (!patient) return;
-    handledFocusRef.current = focusPatientId;
-    openEdit(patient);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [focusPatientId, patients]);
 
   function closeForm() {
     setShowForm(false);
@@ -388,7 +384,7 @@ export function PatientsTab({ d, lang, patients, appointments, reload, focusPati
         <p className="mb-3 text-xs text-muted">
           {formatNumber(filtered.length)} {t.countLabel}
         </p>
-        <TableWrap minWidth="min-w-[1080px]">
+        <TableWrap minWidth="lg:min-w-[860px]">
           <thead>
             <tr>
               <Th>{t.table.name}</Th>
@@ -440,7 +436,7 @@ export function PatientsTab({ d, lang, patients, appointments, reload, focusPati
                       return (
                         <span className="block">
                           <span className="font-en whitespace-nowrap">
-                            {formatNumber(plan.min)} – {formatNumber(plan.max)}
+                            <Ltr>{formatNumber(plan.min)} – {formatNumber(plan.max)}</Ltr>
                           </span>
                           {plan.lastDate ? (
                             <span className="mt-1 block whitespace-nowrap text-xs text-muted">

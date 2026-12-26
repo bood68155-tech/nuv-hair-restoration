@@ -14,6 +14,7 @@ import {
   Package,
   RefreshCw,
   ScanLine,
+  Search,
   Stethoscope,
   Tally5,
   Tags,
@@ -33,6 +34,7 @@ import { OverviewTab, type WorkspaceTab } from "@/components/admin/OverviewTab";
 import { PackagesTab } from "@/components/admin/PackagesTab";
 import { PatientsTab } from "@/components/admin/PatientsTab";
 import { PlannerTab } from "@/components/admin/PlannerTab";
+import { QuickSearch } from "@/components/admin/QuickSearch";
 import { SuppliesTab } from "@/components/admin/SuppliesTab";
 import { WorkspaceGate } from "@/components/admin/WorkspaceGate";
 import { isLow, nextCheckpoint } from "@/components/admin/toolsUi";
@@ -219,6 +221,30 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
   const [diagNotice, setDiagNotice] = useState<NoticeState>(null);
   // Changes when "New booking" is pressed, so the tab opens with its form showing.
   const [bookingKey, setBookingKey] = useState(0);
+  const [visitView, setVisitView] = useState<"list" | "week">("list");
+  const [focusVisit, setFocusVisit] = useState<string | null>(null);
+  const [searching, setSearching] = useState(false);
+  const strip = useRef<HTMLDivElement>(null);
+
+  // Ctrl/⌘ + K opens the search from any page of the workspace.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.code === "KeyK") {
+        event.preventDefault();
+        setSearching(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // Keep the open page visible in the phone tab strip, and start each page at its top.
+  useEffect(() => {
+    const row = strip.current;
+    const active = row?.querySelector<HTMLElement>("[aria-current]");
+    if (row && active) row.scrollBy({ left: active.getBoundingClientRect().left + active.offsetWidth / 2 - (row.getBoundingClientRect().left + row.clientWidth / 2), behavior: "smooth" });
+    window.scrollTo({ top: 0 });
+  }, [tab]);
 
   const loadRef = useRef<() => Promise<void>>(async () => undefined);
   const { tools: rawTools, setTools, api, flush } = useClinicTools(useCallback(() => loadRef.current(), []));
@@ -328,13 +354,23 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
   const lowCount = tools.stock.filter((item) => isLow(item.data)).length;
 
   function newBooking() {
+    setFocusVisit(null);
     setBookingKey((key) => key + 1);
     setTab("appointments");
   }
 
-  function openTab(key: WorkspaceTab) {
+  function openTab(key: WorkspaceTab, view: "list" | "week" = "list") {
     setBookingKey(0);
+    setFocusVisit(null);
+    setFocusPatient(null);
+    setVisitView(view);
     setTab(key);
+  }
+
+  function openVisit(id: string) {
+    setBookingKey(0);
+    setFocusVisit(id);
+    setTab("appointments");
   }
 
   function openPatient(patientId: string) {
@@ -387,6 +423,17 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
 
   return (
     <div className="workspace flex min-h-dvh bg-cream">
+      {searching ? (
+        <QuickSearch
+          lang={lang}
+          patients={data.patients}
+          appointments={appointments}
+          pages={NAV.map(({ key, icon }) => ({ label: labelOf(key), icon, open: () => openTab(key) }))}
+          onPatient={openPatient}
+          onVisit={openVisit}
+          onClose={() => setSearching(false)}
+        />
+      ) : null}
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-[264px] shrink-0 flex-col border-e border-line bg-ivory px-5 py-6 lg:flex">
         <Link href="/" aria-label={d.brand.full} className="px-2">
@@ -458,7 +505,7 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
               </button>
             ) : null}
           </div>
-          <div className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-3">
+          <div ref={strip} className="no-scrollbar flex gap-1.5 overflow-x-auto px-4 pb-3">
             {NAV.map(({ key, icon: Icon }) => {
               const active = tab === key;
               return (
@@ -487,11 +534,16 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
               </p>
               <p className="mt-1 text-xs text-muted">{formatDate(today, lang)}</p>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
               <LanguageSwitch lang={lang} />
+              <button type="button" onClick={() => setSearching(true)} aria-label={w.search.open} aria-keyshortcuts="Control+K Meta+K" className="btn btn-outline btn-sm">
+                <Search size={14} strokeWidth={1.7} />
+                <span className="hidden sm:inline">{w.search.open}</span>
+                <kbd dir="ltr" className="hidden text-[0.6875rem] font-normal opacity-60 xl:inline">Ctrl K</kbd>
+              </button>
               <button type="button" className="btn btn-outline btn-sm" onClick={() => void refresh()} disabled={loading} aria-label={a.refresh}>
                 {loading ? <LoaderCircle size={14} className="animate-spin" /> : <RefreshCw size={14} strokeWidth={1.6} />}
-                <span className="hidden sm:inline">{a.refresh}</span>
+                <span className="hidden xl:inline">{a.refresh}</span>
               </button>
               <button type="button" className="btn btn-dark btn-sm" onClick={newBooking}>
                 <CirclePlus size={14} strokeWidth={1.8} />
@@ -544,14 +596,17 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
               tools={tools}
               followCount={followCount}
               lowCount={lowCount}
-              onOpenTab={openTab}
+              onOpenTab={(key) => openTab(key)}
+              onOpenWeek={() => openTab("appointments", "week")}
               onOpenPatient={openPatient}
               reload={loadAll}
             />
           ) : tab === "appointments" ? (
             <AppointmentsTab
-              key={bookingKey}
+              key={`${bookingKey}-${focusVisit ?? ""}-${visitView}`}
               startWithForm={bookingKey > 0}
+              startView={visitView}
+              focusId={focusVisit}
               d={d}
               lang={lang}
               today={today}
@@ -573,6 +628,7 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
             />
           ) : tab === "patients" ? (
             <PatientsTab
+              key={focusPatient ?? "all"}
               d={d}
               lang={lang}
               patients={data.patients}

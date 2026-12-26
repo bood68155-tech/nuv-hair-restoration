@@ -657,7 +657,7 @@ select.field {
   
 
 
-/* Month slider under the 3D scalp */
+/* Month slider */
 .range {
   appearance: none;
   display: block;
@@ -820,4 +820,156 @@ select.field {
 
 [lang="en"].lang-switch {
   font-family: var(--font-sans);
+}
+
+/* ---------- Hair ---------- */
+
+/* The scalp under the hero strands. It is also the finished picture when scripts are off. */
+.hair-hero::before {
+  content: "";
+  position: absolute;
+  inset: 16.5% -34% -91.5%;
+  border-radius: 50%;
+  background: linear-gradient(#26332c, #131b17 34%);
+}
+
+@media (min-width: 768px) {
+  .hair-hero::before {
+    inset: 16.5% -12% -91.5%;
+  }
+}
+
+/* The headline keeps clear of the head on short, wide screens. */
+.hero-fit {
+  font-size: min(clamp(3rem, 9.6vw, 10.5rem), 15svh);
+}
+
+[dir="rtl"] .hero-fit {
+  font-size: min(clamp(2.9rem, 9.4vw, 10rem), 12.5svh);
+}
+
+.hair-hero {
+  overflow: hidden;
+}
+
+.zone-hit {
+  cursor: pointer;
+  fill: transparent;
+  stroke: rgba(232, 234, 224, 0.55);
+  stroke-width: 1;
+  stroke-dasharray: 3 5;
+  transition:
+    fill 0.3s ease,
+    stroke 0.3s ease;
+}
+
+.zone-hit:hover {
+  fill: rgba(232, 234, 224, 0.12);
+  stroke: var(--color-cream);
+}
+
+.zone-hit.is-on {
+  stroke: rgba(226, 168, 120, 0.55);
+  stroke-dasharray: none;
+}
+
+.zone-hit:focus-visible {
+  outline: none;
+  stroke: var(--color-cream);
+  stroke-width: 3;
+}
+
+/* ---------- Workspace ---------- */
+
+.quick-search {
+  width: min(38rem, calc(100vw - 1.5rem));
+  max-width: none;
+  margin: 12dvh auto auto;
+  overflow: hidden;
+  border: 1px solid var(--color-line-dark);
+  border-radius: 6px;
+  background: var(--color-ivory);
+  color: var(--color-ink);
+  box-shadow: 0 30px 70px -30px rgba(23, 32, 28, 0.55);
+}
+
+/* The dialog itself frames the box, and the caret shows where typing goes. */
+.quick-search input:focus-visible {
+  outline: none;
+}
+
+.quick-search::backdrop {
+  background: rgba(23, 32, 28, 0.45);
+}
+
+.stack-table tbody tr:last-child > td {
+  border-bottom: 0;
+}
+
+/* Below the sidebar breakpoint, a table row reads as a card. */
+@media (max-width: 1023px) {
+  .stack-table,
+  .stack-table tbody,
+  .stack-table tr {
+    display: block;
+  }
+  .stack-table thead {
+    display: none;
+  }
+  .stack-table tbody tr {
+    padding: 1.15rem 1.25rem;
+    border-bottom: 1px solid var(--color-line);
+  }
+  .stack-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .stack-table td {
+    display: block;
+    border: 0;
+    padding: 0;
+  }
+  .stack-table td[data-label] {
+    display: grid;
+    grid-template-columns: 7rem minmax(0, 1fr);
+    gap: 0.25rem 1rem;
+    padding-block: 0.4rem;
+  }
+  .stack-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 0.75rem;
+    line-height: 1.7;
+    color: var(--color-muted);
+  }
+  /* A cell can hold several blocks: keep them in the value column. */
+  .stack-table td[data-label] > * {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .stack-table td[data-label]:first-child {
+    display: block;
+    padding-bottom: 0.65rem;
+    font-size: 1.05rem;
+  }
+  .stack-table td[data-label]:first-child::before,
+  .stack-table td[data-label]:last-child::before {
+    content: none;
+  }
+  .stack-table td[data-label]:last-child {
+    display: block;
+    padding-top: 0.75rem;
+  }
+  .stack-table td[data-label]:last-child > div {
+    justify-content: flex-start;
+  }
+}
+
+/* Without scripts nothing can reveal the text, so show it from the start. */
+@media (scripting: none) {
+  .line-mask > span {
+    transform: none;
+  }
+  main [class*="opacity-0"][style*="transition-delay"] {
+    opacity: 1;
+    transform: none;
+  }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { CircleAlert, CircleCheck, Info } from "lucide-react";
 
 export type NoticeState = { tone: "success" | "error" | "info"; text: string } | null;
@@ -77,10 +77,26 @@ export function Panel({
   );
 }
 
-export function TableWrap({ children, minWidth = "min-w-[920px]" }: { children: ReactNode; minWidth?: string }) {
+/**
+ * A table on wide screens. On narrow ones each row turns into a card (see .stack-table),
+ * and every cell shows its column name, copied here from the header.
+ */
+export function TableWrap({ children, minWidth = "lg:min-w-[920px]" }: { children: ReactNode; minWidth?: string }) {
+  const ref = useRef<HTMLTableElement>(null);
+  useEffect(() => {
+    const table = ref.current;
+    if (!table) return;
+    const names = [...table.querySelectorAll("thead th")].map((cell) => cell.textContent ?? "");
+    table.querySelectorAll<HTMLTableRowElement>("tbody tr").forEach((row) => {
+      if (row.cells.length !== names.length) return;
+      [...row.cells].forEach((cell, index) => {
+        if (cell.dataset.label !== names[index]) cell.dataset.label = names[index];
+      });
+    });
+  });
   return (
-    <div className="overflow-x-auto border border-line bg-surface">
-      <table className={`w-full ${minWidth} text-start text-sm`}>{children}</table>
+    <div className="overflow-x-auto rounded-[6px] border border-line bg-surface">
+      <table ref={ref} className={`stack-table w-full ${minWidth} text-start text-sm`}>{children}</table>
     </div>
   );
 }

@@ -14,7 +14,10 @@ diagonal footer) in its own sage palette, with the NUV hat mark recoloured to ma
 | Hero, intro, focus, approach, doctors, journey, FAQ, footer | `components/landing/HomeSections.tsx` |
 | Packages from the database | `components/landing/TechniquesSection.tsx` |
 | Before/after photo with its credit, guide per stage | `components/landing/ResultsSection.tsx` |
-| Graft calculator | `components/landing/StudioSection.tsx`, `lib/estimate.ts` |
+| Hero hair (canvas, grows in and follows the pointer) | `components/landing/HairHero.tsx` |
+| Graft calculator with the clickable head map | `components/landing/StudioSection.tsx`, `GraftMap.tsx`, `lib/estimate.ts` |
+| First-year growth slider | `components/landing/GrowthSlider.tsx` |
+| Hair drawing maths, Norwood pattern | `lib/strands.ts` |
 | Photos and where they come from | `lib/photos.ts` |
 | Booking dialog and AI assistant | `components/landing/BookingDialog.tsx`, `BookingEngine.tsx` |
 | Next free slot, opening status | `lib/availability.ts`, `lib/clinic.ts` |
@@ -185,9 +188,10 @@ per source, so one failing endpoint no longer blanks every tab.
 
 Hair-restoration tools in the workspace:
 
-- Appointments: search, status, doctor, Norwood stage and graft-count bucket
-  filters, Norwood and donor-density badges, one-click confirm, complete,
-  cancel and reopen, and a monthly CSV export.
+- Appointments: a list grouped by day (upcoming, waiting, past, all) and a week
+  board, search and filters, confirm, complete, move to another time, cancel and
+  reopen, and a monthly CSV export. Booked slots cannot be picked twice.
+- Quick search (Ctrl/⌘ + K) over patients, visits and pages.
 - Patients: Norwood filter, donor-area density, planned graft range and last
   visit, plus the full medical file editor.
 - `DB_EMPTY` / `DB_SCHEMA_MISSING` show a guarded demo-data loader.

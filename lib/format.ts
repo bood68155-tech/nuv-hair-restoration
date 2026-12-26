@@ -83,3 +83,13 @@ export function formatDuration(label: string, lang: Lang): string {
   if (lang === "ar") return label;
   return DURATION_WORDS.reduce((text, [ar, en]) => text.replace(ar, en), label);
 }
+
+/** Weekday name of a YYYY-MM-DD date. */
+export function formatWeekday(iso: string, lang: Lang, style: "short" | "long" = "long"): string {
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-u-ca-gregory-nu-latn" : "en-GB", { weekday: style, timeZone: "UTC" }).format(new Date(`${iso.slice(0, 10)}T00:00:00Z`));
+}
+
+/** The clinic is closed on Fridays. */
+export function isClosedDay(iso: string): boolean {
+  return new Date(`${iso.slice(0, 10)}T00:00:00Z`).getUTCDay() === 5;
+}

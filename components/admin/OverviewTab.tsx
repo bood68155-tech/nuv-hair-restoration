@@ -2,6 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, CalendarCheck, CalendarDays, Check, Package, ScanLine, Tally5, Users, type LucideIcon } from "lucide-react";
+import { STATUS_STYLE } from "@/components/admin/VisitCard";
+import { WeekLoad } from "@/components/admin/WeekLoad";
 import { DoctorPhoto } from "@/components/DoctorPhoto";
 import { Ltr } from "@/components/Ltr";
 import { operationTotals, type ClinicTools } from "@/lib/clinicRecords";
@@ -14,26 +16,28 @@ import type { AppointmentRow, AppointmentStatus, Doctor } from "@/types/clinic";
 
 export type WorkspaceTab = "overview" | "appointments" | "patients" | "operations" | "planner" | "followups" | "supplies" | "doctors" | "documents" | "packages";
 
-const STATUS_STYLE: Record<AppointmentStatus, string> = {
-  pending: "border-warning/30 bg-warning/10 text-warning",
-  confirmed: "border-sage/25 bg-sage/10 text-sage",
-  completed: "border-line bg-sand text-muted",
-  cancelled: "border-clay/25 bg-clay/5 text-clay",
-};
-
-function Stat({ label, value, note, icon: Icon, tone = "plain" }: { label: string; value: string; note: string; icon: LucideIcon; tone?: "dark" | "alert" | "plain" }) {
+/** A number that needs a look. Pressing it opens the page where it is handled. */
+function Stat({ label, value, note, icon: Icon, tone = "plain", onOpen }: { label: string; value: string; note: string; icon: LucideIcon; tone?: "dark" | "alert" | "plain"; onOpen: () => void }) {
   const dark = tone === "dark";
   return (
-    <div className={cn("rounded-[6px] border p-4 sm:p-6", dark ? "border-ink bg-ink text-cream" : tone === "alert" ? "border-warning/30 bg-warning/5" : "border-line bg-ivory")}>
-      <div className="flex items-start justify-between gap-3">
-        <p className={cn("text-xs", dark ? "text-cream/65" : "text-muted")}>{label}</p>
-        <Icon size={17} strokeWidth={1.7} className={dark ? "text-cream/60" : "text-muted"} />
-      </div>
-      <p className={cn("mt-6 text-[2.9rem] leading-none tracking-[-0.045em] tabular-nums", tone === "alert" && "text-warning")}>
-        <Ltr>{value}</Ltr>
-      </p>
-      <p className={cn("mt-3 text-xs", dark ? "text-cream/65" : "text-muted")}>{note}</p>
-    </div>
+    <button
+      type="button"
+      onClick={onOpen}
+      className={cn(
+        "group flex flex-col rounded-[6px] border p-4 text-start transition-colors duration-300 sm:p-5",
+        dark ? "border-ink bg-ink text-cream hover:bg-ink-soft" : tone === "alert" ? "border-warning/30 bg-warning/5 hover:border-warning" : "border-line bg-ivory hover:border-ink",
+      )}
+    >
+      <span className="flex w-full items-center justify-between gap-3">
+        <span className={cn("text-xs", dark ? "text-cream/75" : "text-muted")}>{label}</span>
+        <span aria-hidden className="relative block h-4 w-4 shrink-0">
+          <Icon size={16} strokeWidth={1.7} className={cn("absolute inset-0 transition-opacity duration-200 group-hover:opacity-0", dark ? "text-cream/60" : "text-muted")} />
+          <ArrowUpRight size={16} strokeWidth={1.7} className="absolute inset-0 opacity-0 transition-opacity duration-200 group-hover:opacity-100 rtl:-scale-x-100" />
+        </span>
+      </span>
+      <span className={cn("mt-4 block text-[2.6rem] leading-none tracking-[-0.045em] tabular-nums", tone === "alert" && "text-warning")}><Ltr>{value}</Ltr></span>
+      <span className={cn("mt-2.5 block text-xs", dark ? "text-cream/75" : "text-muted")}>{note}</span>
+    </button>
   );
 }
 
@@ -50,6 +54,7 @@ export function OverviewTab({
   followCount,
   lowCount,
   onOpenTab,
+  onOpenWeek,
   onOpenPatient,
   reload,
 }: {
@@ -66,6 +71,7 @@ export function OverviewTab({
   followCount: number;
   lowCount: number;
   onOpenTab: (tab: WorkspaceTab) => void;
+  onOpenWeek: () => void;
   onOpenPatient: (patientId: string) => void;
   reload: () => Promise<void>;
 }) {
@@ -133,13 +139,14 @@ export function OverviewTab({
       {known ? <p className="mt-4 text-sm leading-[1.75] text-muted">{w.summary(todayVisits.length, pending)}</p> : null}
 
       <div className="mt-8 grid grid-cols-2 gap-3 xl:grid-cols-4">
-        <Stat tone="dark" label={w.today} value={show(todayVisits.length)} note={w.todayNote} icon={CalendarDays} />
-        <Stat tone={pending > 0 ? "alert" : "plain"} label={w.pending} value={show(pending)} note={pending > 0 ? w.pendingNote : w.allClear} icon={Check} />
-        <Stat tone={followCount > 0 ? "alert" : "plain"} label={tc.stats.follow} value={show(followCount)} note={followCount > 0 ? tc.stats.followNote : w.allClear} icon={CalendarCheck} />
-        <Stat tone={lowCount > 0 ? "alert" : "plain"} label={tc.stats.stock} value={show(lowCount)} note={lowCount > 0 ? tc.stats.stockNote : tc.stats.stockOk} icon={Package} />
+        <Stat tone="dark" onOpen={() => onOpenTab("appointments")} label={w.today} value={show(todayVisits.length)} note={w.todayNote} icon={CalendarDays} />
+        <Stat tone={pending > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("appointments")} label={w.pending} value={show(pending)} note={pending > 0 ? w.pendingNote : w.allClear} icon={Check} />
+        <Stat tone={followCount > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("followups")} label={tc.stats.follow} value={show(followCount)} note={followCount > 0 ? tc.stats.followNote : w.allClear} icon={CalendarCheck} />
+        <Stat tone={lowCount > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("supplies")} label={tc.stats.stock} value={show(lowCount)} note={lowCount > 0 ? tc.stats.stockNote : tc.stats.stockOk} icon={Package} />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.42fr_0.58fr]">
+        <div className="min-w-0 space-y-6">
         <section className="overflow-hidden rounded-[6px] border border-line bg-ivory">
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-line px-5 py-5 sm:px-6">
             <h2 className="text-[1.6rem] leading-none tracking-[-0.045em]">{todayVisits.length > 0 ? w.todayList : w.upcomingList}</h2>
@@ -202,6 +209,8 @@ export function OverviewTab({
             </ul>
           )}
         </section>
+        {known ? <WeekLoad lang={lang} today={today} appointments={appointments} onOpen={onOpenWeek} /> : null}
+        </div>
 
         <div className="space-y-6">
           {session && totals ? (

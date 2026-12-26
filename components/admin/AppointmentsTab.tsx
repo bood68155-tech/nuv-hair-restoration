@@ -1,24 +1,22 @@
 "use client";
 
-import { Fragment, useMemo, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowUpRight, Check, ChevronDown, Download, FileText, LoaderCircle, Plus, Search, Trash2, X } from "lucide-react";
-import { Ltr } from "@/components/Ltr";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { CalendarRange, Check, Download, List, LoaderCircle, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { DateInput } from "@/components/DateInput";
 import {
-  EmptyRow,
   EmptyState,
   FormField,
   Notice,
-  TableWrap,
-  Td,
-  Th,
   readError,
   type NoticeState,
 } from "@/components/admin/ui";
-import { formatDate, formatNumber, monthKey } from "@/lib/format";
+import { VisitCard, takenSlots, type VisitActions } from "@/components/admin/VisitCard";
+import { WeekBoard } from "@/components/admin/WeekBoard";
+import { cn } from "@/lib/cn";
+import { addDaysISO, formatDate, formatNumber, formatWeekday, isClosedDay, monthKey } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
+import { workspace } from "@/lib/workspace";
 import {
-  APPOINTMENT_STATUSES,
   BOOKING_SOURCES,
   SELECTABLE_ZONES,
   TIME_SLOTS,
@@ -45,6 +43,9 @@ interface Props {
   reload: () => Promise<void>;
   /** Jump from an appointment straight into the patient's medical file. */
   startWithForm?: boolean;
+  startView?: "list" | "week";
+  /** A visit chosen in search: shown opened, on its own week. */
+  focusId?: string | null;
   onOpenPatient: (patientId: string) => void;
   /** Optional demo-data button shown when there are no appointments at all. */
   emptyAction?: ReactNode;
@@ -61,12 +62,8 @@ function graftBucketOf(min: number, max: number): Exclude<GraftBucket, ""> {
   return "mega";
 }
 
-const STATUS_STYLES: Record<AppointmentStatus, string> = {
-  pending: "border-warning/50 text-warning",
-  confirmed: "border-ink text-ink",
-  completed: "border-success/50 text-success",
-  cancelled: "border-line text-muted line-through",
-};
+type Scope = keyof (typeof workspace)["en"]["visits"]["scopes"];
+const SCOPES: Scope[] = ["upcoming", "pending", "past", "all"];
 
 interface CreateForm {
   patientId: string;
@@ -107,11 +104,19 @@ export function AppointmentsTab({
   onOpenPatient,
   emptyAction = null,
   startWithForm = false,
+  startView = "list",
+  focusId = null,
 }: Props) {
+  const v = workspace[lang].visits;
   const t = d.admin.appointments;
   const c = d.admin.common;
 
-  const [statusFilter, setStatusFilter] = useState<"" | AppointmentStatus>("");
+  const focused = focusId ? appointments.find((item) => item.id === focusId) : undefined;
+  const [view, setView] = useState<"list" | "week">(focused ? "week" : startView);
+  const [weekStart, setWeekStart] = useState(focused?.appointment_date ?? today);
+  const [selectedId, setSelectedId] = useState<string | null>(focused?.id ?? null);
+  const [scope, setScope] = useState<Scope>("upcoming");
+  const [showFilters, setShowFilters] = useState(false);
   const [doctorFilter, setDoctorFilter] = useState("");
   const [norwoodFilter, setNorwoodFilter] = useState("");
   const [graftFilter, setGraftFilter] = useState<GraftBucket>("");
@@ -123,7 +128,6 @@ export function AppointmentsTab({
   const [exporting, setExporting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeState>(null);
-  const [openFileId, setOpenFileId] = useState<string | null>(null);
 
   const activeDoctors = useMemo(() => doctors.filter((doc) => doc.is_active), [doctors]);
   const patientById = useMemo(() => new Map(patients.map((patient) => [patient.id, patient])), [patients]);
@@ -133,10 +137,12 @@ export function AppointmentsTab({
     return counts;
   }, [documents]);
 
-  const filtered = useMemo(() => {
+  const doctorById = useMemo(() => new Map(doctors.map((doc) => [doc.id, doc])), [doctors]);
+
+  /** Everything the search box and filters let through, before the time scope. */
+  const matching = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return appointments.filter((item) => {
-      if (statusFilter && item.status !== statusFilter) return false;
       if (doctorFilter && item.doctor_id !== doctorFilter) return false;
       if (norwoodFilter && item.patient_norwood_stage !== norwoodFilter) return false;
       if (
@@ -151,12 +157,28 @@ export function AppointmentsTab({
       }
       return true;
     });
-  }, [appointments, statusFilter, doctorFilter, norwoodFilter, graftFilter, query]);
+  }, [appointments, doctorFilter, norwoodFilter, graftFilter, query]);
 
-  const hasFilters = Boolean(statusFilter || doctorFilter || norwoodFilter || graftFilter || query.trim());
+  const inScope = (item: AppointmentRow, key: Scope) => {
+    const waiting = item.status === "pending" || item.status === "confirmed";
+    if (key === "all") return true;
+    if (key === "pending") return item.status === "pending" && item.appointment_date >= today;
+    const ahead = item.appointment_date > today || (item.appointment_date === today && waiting);
+    return key === "upcoming" ? ahead && item.status !== "cancelled" : !ahead;
+  };
+  const filtered = matching.filter((item) => inScope(item, scope));
+
+  // Nearest day first when looking ahead, latest first when looking back.
+  const direction = scope === "past" || scope === "all" ? -1 : 1;
+  const days = [...new Set(filtered.map((item) => item.appointment_date))]
+    .sort((x, y) => direction * x.localeCompare(y))
+    .map((date) => ({ date, items: filtered.filter((item) => item.appointment_date === date).sort((x, y) => x.time_slot.localeCompare(y.time_slot)) }));
+  const selected = appointments.find((item) => item.id === selectedId) ?? null;
+
+  const filterCount = [doctorFilter, norwoodFilter, graftFilter].filter(Boolean).length;
+  const hasFilters = Boolean(doctorFilter || norwoodFilter || graftFilter || query.trim());
 
   function clearFilters() {
-    setStatusFilter("");
     setDoctorFilter("");
     setNorwoodFilter("");
     setGraftFilter("");
@@ -178,7 +200,6 @@ export function AppointmentsTab({
     setNotice(null);
     try {
       const params = new URLSearchParams({ month: exportMonth });
-      if (statusFilter) params.set("status", statusFilter);
       if (doctorFilter) params.set("doctor_id", doctorFilter);
       const res = await fetch(`/api/export/appointments?${params.toString()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("export failed");
@@ -203,7 +224,7 @@ export function AppointmentsTab({
     setNotice(null);
 
     if (!form.patientId || !form.doctorId || !selectedPackage || !form.date || !form.slot || form.zones.length === 0) {
-      setNotice({ tone: "error", text: d.booking.errors.zones });
+      setNotice({ tone: "error", text: form.zones.length === 0 ? v.needZones : c.error });
       return;
     }
     const minGrafts = Number(form.minGrafts);
@@ -252,19 +273,21 @@ export function AppointmentsTab({
     }
   }
 
-  async function updateStatus(id: string, status: AppointmentStatus) {
+  async function patchVisit(id: string, change: { status?: AppointmentStatus; appointment_date?: string; time_slot?: string }, done: string): Promise<boolean> {
     setBusyId(id);
     setNotice(null);
     try {
       const res = await fetch("/api/appointments", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, status }),
+        body: JSON.stringify({ id, ...change }),
       });
       if (res.ok) {
-        setNotice({ tone: "success", text: t.updatedOk });
+        setNotice({ tone: "success", text: done });
         await reload();
-      } else if (res.status === 409) {
+        return true;
+      }
+      if (res.status === 409) {
         setNotice({ tone: "error", text: t.conflict });
         await reload();
       } else {
@@ -275,6 +298,7 @@ export function AppointmentsTab({
     } finally {
       setBusyId(null);
     }
+    return false;
   }
 
   async function removeAppointment(id: string) {
@@ -296,156 +320,96 @@ export function AppointmentsTab({
     }
   }
 
+  const actions: VisitActions = {
+    busyId,
+    setStatus: async (id, status) => void (await patchVisit(id, { status }, t.updatedOk)),
+    move: (id, date, slot) => patchVisit(id, { appointment_date: date, time_slot: slot }, v.moved),
+    remove: removeAppointment,
+    openPatient: onOpenPatient,
+  };
+  const card = (item: AppointmentRow, options: { startOpen?: boolean; showDate?: boolean } = {}) => (
+    <VisitCard
+      key={`${item.id}-${item.appointment_date}-${item.time_slot}`}
+      item={item}
+      d={d}
+      lang={lang}
+      today={today}
+      doctor={doctorById.get(item.doctor_id)}
+      patient={patientById.get(item.patient_id)}
+      documentCount={docsByPatient.get(item.patient_id) ?? 0}
+      appointments={appointments}
+      actions={actions}
+      {...options}
+    />
+  );
+  const taken = form.doctorId && form.date ? takenSlots(appointments, form.doctorId, form.date) : new Set<string>();
+  const closedDate = form.date !== "" && isClosedDay(form.date);
+  const tabCls = (on: boolean) => cn("inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-4 text-xs transition-colors", on ? "border-ink bg-ink text-cream" : "border-ink/20 hover:border-ink");
+
   return (
-    <div className="space-y-6">
-      {/* Toolbar: search, filters, CSV export and new booking */}
-      <div className="border border-line bg-surface p-4 sm:p-5">
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="sm:col-span-2 lg:col-span-1">
-            <label htmlFor="ap-search" className="block text-sm font-medium">
-              {c.search}
-            </label>
-            <div className="relative mt-2">
-              <Search
-                size={15}
-                strokeWidth={1.6}
-                className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-muted"
-              />
-              <input
-                id="ap-search"
-                className="field ps-9"
-                placeholder={t.searchPlaceholder}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
-          </div>
-
-          <FormField label={t.filterStatus} htmlFor="ap-filter-status">
-            <select
-              id="ap-filter-status"
-              className="field"
-              value={statusFilter}
-              onChange={(event) => setStatusFilter(event.target.value as "" | AppointmentStatus)}
-            >
-              <option value="">{c.all}</option>
-              {APPOINTMENT_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {d.admin.statuses[status]}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label={t.filterNorwood} htmlFor="ap-filter-norwood">
-            <select
-              id="ap-filter-norwood"
-              className="field"
-              value={norwoodFilter}
-              onChange={(event) => setNorwoodFilter(event.target.value)}
-            >
-              <option value="">{c.all}</option>
-              {["NW1", "NW2", "NW3", "NW4", "NW5", "NW6", "NW7"].map((stage) => (
-                <option key={stage} value={stage}>
-                  {stage}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label={t.filterGrafts} htmlFor="ap-filter-grafts">
-            <select
-              id="ap-filter-grafts"
-              className="field"
-              value={graftFilter}
-              onChange={(event) => setGraftFilter(event.target.value as GraftBucket)}
-            >
-              <option value="">{t.graftBuckets.all}</option>
-              <option value="prp">{t.graftBuckets.prp}</option>
-              <option value="small">{t.graftBuckets.small}</option>
-              <option value="medium">{t.graftBuckets.medium}</option>
-              <option value="large">{t.graftBuckets.large}</option>
-              <option value="mega">{t.graftBuckets.mega}</option>
-            </select>
-          </FormField>
-
-          <FormField label={t.filterDoctor} htmlFor="ap-filter-doctor">
-            <select
-              id="ap-filter-doctor"
-              className="field"
-              value={doctorFilter}
-              onChange={(event) => setDoctorFilter(event.target.value)}
-            >
-              <option value="">{c.all}</option>
-              {doctors.map((doc) => (
-                <option key={doc.id} value={doc.id}>
-                  {doc.full_name}
-                </option>
-              ))}
-            </select>
-          </FormField>
-
-          <FormField label={t.filterMonth} htmlFor="ap-export-month">
-            <DateInput
-              id="ap-export-month"
-              type="month"
-              className="field"
-              value={exportMonth}
-              onChange={(event) => setExportMonth(event.target.value || monthKey())}
-            />
-          </FormField>
-
-          <div className="flex items-end">
-            <button
-              type="button"
-              className="btn btn-outline w-full"
-              onClick={() => void exportCsv()}
-              disabled={exporting}
-            >
-              {exporting ? (
-                <LoaderCircle size={15} className="animate-spin" />
-              ) : (
-                <Download size={15} strokeWidth={1.6} />
-              )}
-              {exporting ? t.exporting : t.exportCsv}
-            </button>
-          </div>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="relative min-w-0 flex-1 basis-60">
+          <label htmlFor="ap-search" className="sr-only">{c.search}</label>
+          <Search size={15} strokeWidth={1.6} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-muted" />
+          <input id="ap-search" type="search" className="field ps-9" placeholder={t.searchPlaceholder} value={query} onChange={(event) => setQuery(event.target.value)} />
         </div>
-
-        <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-line pt-4">
-          {hasFilters ? (
-            <button type="button" className="btn btn-ghost btn-sm text-muted hover:text-ink" onClick={clearFilters}>
-              <X size={13} strokeWidth={1.6} />
-              {t.clearFilters}
+        <button type="button" aria-expanded={showFilters} aria-controls="ap-filters" onClick={() => setShowFilters(!showFilters)} className="btn btn-outline btn-sm">
+          <SlidersHorizontal size={14} strokeWidth={1.7} />
+          {v.filters}
+          {filterCount > 0 ? <span className="tabular-nums">({filterCount})</span> : null}
+        </button>
+        <div role="group" aria-label={v.view} className="flex rounded-full border border-ink/20 p-0.5">
+          {(["list", "week"] as const).map((key) => (
+            <button key={key} type="button" aria-pressed={view === key} onClick={() => setView(key)} className={cn("inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-xs transition-colors", view === key ? "bg-ink text-cream" : "hover:bg-wash")}>
+              {key === "list" ? <List size={14} strokeWidth={1.7} /> : <CalendarRange size={14} strokeWidth={1.7} />}
+              {v[key]}
             </button>
-          ) : null}
-          <span className="font-en text-xs text-muted">
-            {formatNumber(filtered.length)} / {formatNumber(appointments.length)}
-          </span>
-          <button
-            type="button"
-            className="btn btn-primary ms-auto"
-            onClick={() => {
-              setShowForm((value) => !value);
-              setNotice(null);
-            }}
-            aria-expanded={showForm}
-          >
-            {showForm ? <X size={15} strokeWidth={1.6} /> : <Plus size={15} strokeWidth={1.6} />}
-            {showForm ? t.hideForm : t.newBooking}
-          </button>
+          ))}
         </div>
       </div>
 
-      {patients.length === 0 && appointments.length > 0 ? (
-        <p className="text-xs text-muted">{t.noPatientsHint}</p>
+      {showFilters ? (
+        <div id="ap-filters" className="grid gap-4 rounded-[6px] border border-line bg-ivory p-5 sm:grid-cols-2 xl:grid-cols-5 xl:items-end">
+          <FormField label={t.filterDoctor} htmlFor="ap-filter-doctor">
+            <select id="ap-filter-doctor" className="field" value={doctorFilter} onChange={(event) => setDoctorFilter(event.target.value)}>
+              <option value="">{c.all}</option>
+              {doctors.map((doc) => <option key={doc.id} value={doc.id}>{doc.full_name}</option>)}
+            </select>
+          </FormField>
+          <FormField label={t.filterNorwood} htmlFor="ap-filter-norwood">
+            <select id="ap-filter-norwood" className="field" value={norwoodFilter} onChange={(event) => setNorwoodFilter(event.target.value)}>
+              <option value="">{c.all}</option>
+              {["NW1", "NW2", "NW3", "NW4", "NW5", "NW6", "NW7"].map((stage) => <option key={stage} value={stage}>{stage}</option>)}
+            </select>
+          </FormField>
+          <FormField label={t.filterGrafts} htmlFor="ap-filter-grafts">
+            <select id="ap-filter-grafts" className="field" value={graftFilter} onChange={(event) => setGraftFilter(event.target.value as GraftBucket)}>
+              <option value="">{t.graftBuckets.all}</option>
+              {(["prp", "small", "medium", "large", "mega"] as const).map((key) => <option key={key} value={key}>{t.graftBuckets[key]}</option>)}
+            </select>
+          </FormField>
+          <FormField label={t.filterMonth} htmlFor="ap-export-month">
+            <DateInput id="ap-export-month" type="month" className="field" value={exportMonth} onChange={(event) => setExportMonth(event.target.value || monthKey())} />
+          </FormField>
+          <button type="button" className="btn btn-outline" onClick={() => void exportCsv()} disabled={exporting}>
+            {exporting ? <LoaderCircle size={15} className="animate-spin" /> : <Download size={15} strokeWidth={1.6} />}
+            {exporting ? t.exporting : t.exportCsv}
+          </button>
+          {hasFilters ? (
+            <button type="button" className="link-quiet justify-self-start sm:col-span-2 xl:col-span-5" onClick={clearFilters}>
+              <X size={13} strokeWidth={1.6} />
+              {v.clear}
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
       <Notice notice={notice} />
 
       {/* Create form */}
       {showForm ? (
-        <form onSubmit={createAppointment} className="border border-line bg-surface">
+        <form onSubmit={createAppointment} className="rounded-[6px] border border-line bg-surface">
           <header className="border-b border-line px-5 py-4">
             <h2 className="text-base font-medium">{t.formTitle}</h2>
           </header>
@@ -503,7 +467,7 @@ export function AppointmentsTab({
               </select>
             </FormField>
 
-            <FormField label={t.date} htmlFor="ap-new-date">
+            <FormField label={t.date} htmlFor="ap-new-date" error={closedDate ? v.closed : undefined}>
               <DateInput
                 id="ap-new-date"
                 type="date"
@@ -525,8 +489,8 @@ export function AppointmentsTab({
               >
                 <option value="">{t.time}</option>
                 {TIME_SLOTS.map((slot) => (
-                  <option key={slot} value={slot}>
-                    {slot}
+                  <option key={slot} value={slot} disabled={taken.has(slot)}>
+                    {slot}{taken.has(slot) ? ` · ${v.taken}` : ""}
                   </option>
                 ))}
               </select>
@@ -607,7 +571,7 @@ export function AppointmentsTab({
             <button type="button" className="btn btn-ghost" onClick={() => setShowForm(false)}>
               {c.cancel}
             </button>
-            <button type="submit" className="btn btn-primary" disabled={creating}>
+            <button type="submit" className="btn btn-primary" disabled={creating || closedDate}>
               {creating ? <LoaderCircle size={15} className="animate-spin" /> : <Plus size={15} strokeWidth={1.8} />}
               {creating ? t.creating : t.create}
             </button>
@@ -618,197 +582,42 @@ export function AppointmentsTab({
       {appointments.length === 0 ? (
         <EmptyState title={d.admin.diagnostics.noneTitle} body={d.admin.diagnostics.noneBody} action={emptyAction} />
       ) : (
-      <div>
-        <p className="mb-3 text-xs text-muted">
-          {formatNumber(filtered.length)} {t.countLabel}
-        </p>
-        <TableWrap minWidth="min-w-[1180px]">
-          <thead>
-            <tr>
-              <Th>{t.table.patient}</Th>
-              <Th>{t.table.doctor}</Th>
-              <Th>{t.table.package}</Th>
-              <Th>{t.table.date}</Th>
-              <Th>{t.table.grafts}</Th>
-              <Th>{t.table.zones}</Th>
-              <Th>{t.table.source}</Th>
-              <Th>{t.table.status}</Th>
-              <Th className="text-end">{t.table.actions}</Th>
-            </tr>
-          </thead>
-          <tbody>
-            {filtered.length === 0 ? (
-              <EmptyRow colSpan={9} text={hasFilters ? t.noResults : t.empty} />
+      <>
+        {view === "week" ? (
+          <>
+            <WeekBoard lang={lang} today={today} start={weekStart} items={matching} selected={selectedId} onStart={setWeekStart} onSelect={(id) => setSelectedId(id === selectedId ? null : id)} />
+            {selected ? <ul className="overflow-hidden rounded-[6px] border border-line bg-ivory">{card(selected, { startOpen: true, showDate: true })}</ul> : null}
+          </>
+        ) : (
+          <>
+            <div className="no-scrollbar -mx-5 flex gap-2 overflow-x-auto px-5 sm:mx-0 sm:px-0">
+              {SCOPES.map((key) => (
+                <button key={key} type="button" aria-pressed={scope === key} onClick={() => setScope(key)} className={tabCls(scope === key)}>
+                  {v.scopes[key]}
+                  <span className="tabular-nums opacity-65">{formatNumber(matching.filter((item) => inScope(item, key)).length)}</span>
+                </button>
+              ))}
+            </div>
+            {days.length === 0 ? (
+              <div className="rounded-[6px] border border-line bg-ivory px-6 py-14 text-center text-sm text-muted">
+                <p>{v.none}</p>
+                {hasFilters ? <button type="button" className="link-quiet mt-4" onClick={clearFilters}>{v.clear}</button> : null}
+              </div>
             ) : (
-              filtered.map((item) => {
-                const busy = busyId === item.id;
-                const fileOpen = openFileId === item.id;
-                const patient = patientById.get(item.patient_id);
-                const docCount = docsByPatient.get(item.patient_id) ?? 0;
-                const none = d.admin.docPage.none;
-                return (
-                  <Fragment key={item.id}>
-                  <tr className="transition-colors hover:bg-wash">
-                    <Td>
-                      <span className="block font-medium">{item.patient_name}</span>
-                      <span className="font-en mt-0.5 block text-xs text-muted" dir="ltr">
-                        {item.patient_phone}
-                      </span>
-                      <span className="mt-1 flex flex-wrap items-center gap-1.5">
-                        <span className="chip chip-dot border-ink">{item.patient_norwood_stage}</span>
-                        {patient?.donor_density ? <span className="chip">{patient.donor_density}</span> : null}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setOpenFileId(fileOpen ? null : item.id)}
-                        aria-expanded={fileOpen}
-                        aria-controls={`ap-file-${item.id}`}
-                        className="mt-2 inline-flex items-center gap-1.5 whitespace-nowrap text-xs text-muted transition-colors hover:text-ink"
-                      >
-                        <FileText size={12} strokeWidth={1.6} />
-                        {fileOpen ? t.hideFile : t.patientFile}
-                        <ChevronDown
-                          size={12}
-                          strokeWidth={1.8}
-                          className={`transition-transform duration-300 ${fileOpen ? "rotate-180" : ""}`}
-                        />
-                      </button>
-                    </Td>
-                    <Td>{item.doctor_name}</Td>
-                    <Td>
-                      <span className="block">{item.package_name}</span>
-                      <span className="label-en mt-1 block text-muted">{item.package_technique}</span>
-                    </Td>
-                    <Td>
-                      <span className="block whitespace-nowrap">{formatDate(item.appointment_date, lang)}</span>
-                      <span className="font-en mt-0.5 block text-xs text-muted">{item.time_slot}</span>
-                    </Td>
-                    <Td>
-                      <span className="font-en whitespace-nowrap">
-                        {item.estimated_max_grafts === 0 && item.estimated_min_grafts === 0 ? (
-                          "—"
-                        ) : (
-                          <Ltr>
-                            {formatNumber(item.estimated_min_grafts)} – {formatNumber(item.estimated_max_grafts)}
-                          </Ltr>
-                        )}
-                      </span>
-                    </Td>
-                    <Td>
-                      <span className="flex max-w-44 flex-wrap gap-1">
-                        {item.selected_zones.map((zone) => (
-                          <span key={zone} className="chip">
-                            {d.admin.zones[zone] ?? zone}
-                          </span>
-                        ))}
-                      </span>
-                    </Td>
-                    <Td>
-                      <span className="text-xs text-muted">{d.admin.sources[item.booking_source]}</span>
-                    </Td>
-                    <Td>
-                      <span className={`chip chip-dot ${STATUS_STYLES[item.status]}`}>
-                        {d.admin.statuses[item.status]}
-                      </span>
-                    </Td>
-                    <Td>
-                      <div className="flex flex-wrap justify-end gap-1.5">
-                        {item.status === "pending" ? (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            disabled={busy}
-                            onClick={() => void updateStatus(item.id, "confirmed")}
-                          >
-                            <Check size={13} strokeWidth={2} />
-                            {t.act.confirm}
-                          </button>
-                        ) : null}
-                        {item.status === "confirmed" ? (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            disabled={busy}
-                            onClick={() => void updateStatus(item.id, "completed")}
-                          >
-                            <Check size={13} strokeWidth={2} />
-                            {t.act.complete}
-                          </button>
-                        ) : null}
-                        {item.status === "cancelled" ? (
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm"
-                            disabled={busy}
-                            onClick={() => void updateStatus(item.id, "pending")}
-                          >
-                            {t.act.reopen}
-                          </button>
-                        ) : null}
-                        {item.status === "pending" || item.status === "confirmed" ? (
-                          <button
-                            type="button"
-                            className="btn btn-ghost btn-sm text-muted hover:text-ink"
-                            disabled={busy}
-                            onClick={() => void updateStatus(item.id, "cancelled")}
-                          >
-                            {t.act.cancel}
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="btn btn-ghost btn-sm text-muted hover:text-danger"
-                          disabled={busy}
-                          onClick={() => void removeAppointment(item.id)}
-                          aria-label={t.act.remove}
-                        >
-                          <Trash2 size={14} strokeWidth={1.6} />
-                        </button>
-                      </div>
-                    </Td>
-                  </tr>
-                  {fileOpen ? (
-                    <tr id={`ap-file-${item.id}`} className="bg-wash">
-                      <td colSpan={9} className="border-b border-line px-4 py-5">
-                        <div className="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-                          <dl className="grid flex-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                            {[
-                              [d.admin.patients.form.age, patient?.age === null || patient?.age === undefined ? none : String(patient.age)],
-                              [d.admin.patients.form.norwood_stage, patient?.norwood_stage ?? none],
-                              [d.admin.patients.form.donor_density, patient?.donor_density || none],
-                              [d.admin.patients.form.allergies, patient?.allergies || none],
-                              [d.admin.patients.form.chronic_conditions, patient?.chronic_conditions || none],
-                              [d.admin.documents.countLabel, formatNumber(docCount)],
-                            ].map(([label, value]) => (
-                              <div key={label}>
-                                <dt className="label-en text-muted">{label}</dt>
-                                <dd className="mt-1 text-sm leading-6">{value}</dd>
-                              </div>
-                            ))}
-                            <div className="sm:col-span-2 xl:col-span-3">
-                              <dt className="label-en text-muted">{d.admin.patients.form.surgeon_notes}</dt>
-                              <dd className="mt-1 text-sm leading-6">{patient?.surgeon_notes || none}</dd>
-                            </div>
-                          </dl>
-                          <button
-                            type="button"
-                            className="btn btn-outline btn-sm shrink-0 self-start"
-                            onClick={() => onOpenPatient(item.patient_id)}
-                          >
-                            {t.openFile}
-                            <ArrowUpRight size={13} strokeWidth={1.6} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ) : null}
-                  </Fragment>
-                );
-              })
+              days.map(({ date, items }) => (
+                <section key={date} aria-labelledby={`day-${date}`} className="overflow-hidden rounded-[6px] border border-line bg-ivory">
+                  <h2 id={`day-${date}`} className="flex flex-wrap items-baseline gap-x-2.5 border-b border-line bg-sand/50 px-5 py-3 text-sm sm:px-6">
+                    <span className="font-medium">{date === today ? v.today : date === addDaysISO(today, 1) ? v.tomorrow : formatWeekday(date, lang)}</span>
+                    <span className="text-xs text-muted">{formatDate(date, lang)}</span>
+                    <span className="ms-auto text-xs text-muted">{workspace[lang].week.visits(items.length)}</span>
+                  </h2>
+                  <ul className="divide-y divide-line">{items.map((item) => card(item))}</ul>
+                </section>
+              ))
             )}
-          </tbody>
-        </TableWrap>
-      </div>
+          </>
+        )}
+      </>
       )}
     </div>
   );

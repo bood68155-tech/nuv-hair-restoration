@@ -237,7 +237,7 @@ export function DocumentsTab({ d, lang, documents, patients, appointments, reloa
         <p className="mb-3 text-xs text-muted">
           {formatNumber(documents.length)} {t.countLabel}
         </p>
-        <TableWrap minWidth="min-w-[960px]">
+        <TableWrap minWidth="lg:min-w-[860px]">
           <thead>
             <tr>
               <Th>{t.table.patient}</Th>

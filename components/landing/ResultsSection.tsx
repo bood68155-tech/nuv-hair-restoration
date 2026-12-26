@@ -2,6 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
+import { NorwoodGlyph } from "@/components/landing/GraftMap";
 import { Reveal, RevealLines } from "@/components/landing/Motion";
 import { toLines } from "@/components/landing/shared";
 import { Ltr } from "@/components/Ltr";
@@ -67,7 +68,8 @@ export function ResultsSection({ lang }: { lang: Lang }) {
             return (
               <Reveal key={item.stage} as="li" delay={index * 90}>
                 <div className="flex h-full flex-col rounded-[4px] bg-sand/70 p-6 md:p-7">
-                  <p className="eyebrow text-muted"><Ltr>{item.stage} · {item.technique}</Ltr></p>
+                  <NorwoodGlyph stage={item.stage} className="mb-7 h-36 w-auto self-start" />
+                  <p className="text-xs text-muted"><Ltr>{item.stage} · {item.technique}</Ltr></p>
                   <h3 className="mt-3 text-[1.45rem] leading-[1.15] tracking-[-0.035em]">{t.cases[index].title}</h3>
                   <p className="mt-3 text-sm leading-[1.7] text-ink/75">{t.cases[index].body}</p>
                   <div className="mt-auto pt-7">

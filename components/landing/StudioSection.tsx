@@ -3,13 +3,15 @@
 import { ArrowRight } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { Reveal, RevealLines } from "@/components/landing/Motion";
-import { ParallaxImage, toLines } from "@/components/landing/shared";
+import { GraftMap } from "@/components/landing/GraftMap";
+import { toLines } from "@/components/landing/shared";
 import { Ltr } from "@/components/Ltr";
 import { cn } from "@/lib/cn";
 import { defaultZonesForStage } from "@/lib/estimate";
 import { formatNumber, formatUsd } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
+import { GRAFTS_PER_STRAND } from "@/lib/strands";
 import { NORWOOD_STAGES, SELECTABLE_ZONES, TECHNIQUES, type NorwoodStage } from "@/types/clinic";
 
 const STAGES = NORWOOD_STAGES.filter((stage) => stage !== "NW1") as Exclude<NorwoodStage, "NW1">[];
@@ -34,6 +36,9 @@ export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
       ? formatUsd(estimate.min_cost_usd)
       : `${formatUsd(estimate.min_cost_usd)} – ${formatUsd(estimate.max_cost_usd)}`;
 
+  // The map draws one strand per few grafts, from the middle of the estimated range.
+  const planned = estimate ? Math.round((estimate.min_grafts + estimate.max_grafts) / 2) : 0;
+
   const pill = (active: boolean) =>
     cn(
       "rounded-full border px-4 py-2 text-[0.8125rem] transition-colors duration-300",
@@ -52,11 +57,23 @@ export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
 
         <div className="mt-14 grid gap-4 md:mt-20 lg:grid-cols-12 lg:gap-6">
           <Reveal className="lg:col-span-7">
-            <div id="scene" className="relative h-[28rem] overflow-hidden rounded-[4px] sm:h-[38rem] lg:h-full lg:min-h-[46rem]">
-              <ParallaxImage name="theatre" alt={t.studioAlt} sizes="(min-width: 1024px) 58vw, 100vw" className="h-full w-full" />
-              <p className="absolute inset-x-4 bottom-4 rounded-[4px] bg-cream/90 px-5 py-4 text-sm leading-[1.6] sm:inset-x-5 sm:bottom-5">
-                {t.studioNote}
-              </p>
+            <div id="scene" className="flex h-full flex-col rounded-[4px] bg-ink p-5 text-cream sm:p-8">
+              <p className="max-w-md text-sm leading-[1.6] text-cream/80">{t.map.hint}</p>
+              <div className="my-4 h-[24rem] sm:h-[34rem] lg:h-auto lg:min-h-[36rem] lg:flex-1">
+                <GraftMap
+                  stage={norwoodStage ?? "NW4"}
+                  zones={zones}
+                  grafts={planned}
+                  labels={c.zones}
+                  onToggle={toggleZone}
+                  front={t.map.front}
+                />
+              </div>
+              <ul className="flex flex-wrap gap-x-7 gap-y-2 text-xs text-cream/80">
+                <li className="flex items-center gap-2"><span aria-hidden className="h-0.5 w-5 rounded-full bg-gold-light" />{t.map.kept}</li>
+                <li className="flex items-center gap-2"><span aria-hidden className="h-0.5 w-5 rounded-full bg-[#e2a878]" />{t.map.planted(GRAFTS_PER_STRAND)}</li>
+              </ul>
+              <p className="mt-4 border-t border-cream/20 pt-4 text-xs leading-[1.7] text-cream/70">{t.studioNote}</p>
             </div>
           </Reveal>
 

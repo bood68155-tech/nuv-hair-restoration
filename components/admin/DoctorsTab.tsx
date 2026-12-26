@@ -319,7 +319,7 @@ export function DoctorsTab({ d, lang, doctors, reload }: Props) {
         />
       ) : (
       <div>
-        <TableWrap minWidth="min-w-[1000px]">
+        <TableWrap minWidth="lg:min-w-[860px]">
           <thead>
             <tr>
               <Th>{t.table.name}</Th>

@@ -7,6 +7,8 @@ import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowRight, ArrowUpRight, Phone } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
+import { GrowthSlider } from "@/components/landing/GrowthSlider";
+import { HairHero } from "@/components/landing/HairHero";
 import { Reveal, RevealLines, ScrollWords, useScrollProgress } from "@/components/landing/Motion";
 import { Photo } from "@/components/landing/Photo";
 import { RecoveryTracker } from "@/components/landing/RecoveryTracker";
@@ -31,13 +33,14 @@ export function HeroSection({ lang, open, next }: { lang: Lang; open: boolean; n
 
   return (
     <section id="top" className="grain bg-gold relative isolate flex min-h-[100svh] flex-col overflow-hidden pt-[4.4rem]">
-      <div className={cn(WRAP, "relative flex flex-1 flex-col justify-center py-16")}>
+      <HairHero />
+      <div className={cn(WRAP, "relative flex flex-1 flex-col pb-[42svh] pt-[clamp(1.5rem,5svh,4rem)] md:pb-[40svh]")}>
         <RevealLines
           as="h1"
           immediate
           delay={150}
           stagger={110}
-          className="display-hero"
+          className="display-hero hero-fit"
           lines={[
             { content: t.hero.l1, className: "ps-[16%] sm:ps-[22%]" },
             {
@@ -48,24 +51,30 @@ export function HeroSection({ lang, open, next }: { lang: Lang; open: boolean; n
                 </span>
               ),
             },
-            { content: t.hero.l3, className: "text-end" },
-            { content: <span className="text-[0.34em] tracking-[-0.03em]">{t.hero.l4}</span>, className: "ps-[16%] pt-3 sm:ps-[22%]" },
+            {
+              content: (
+                <span className="flex flex-row-reverse flex-wrap items-baseline justify-between gap-x-6">
+                  <span>{t.hero.l3}</span>
+                  <span className="text-[0.4em] tracking-[-0.03em] sm:text-[0.24em]">{t.hero.l4}</span>
+                </span>
+              ),
+            },
           ]}
         />
       </div>
 
-      <div className={cn(WRAP, "relative grid gap-6 pb-8 md:grid-cols-3 md:items-end")}>
-        <Reveal delay={700}>
+      <div className={cn(WRAP, "absolute inset-x-0 bottom-0 grid grid-cols-[1fr_auto] items-end gap-x-6 gap-y-5 pb-8 text-cream md:grid-cols-3")}>
+        <Reveal immediate delay={700}>
           <a href="#intro" className="eyebrow inline-flex items-center gap-3">
-            <span className="grid h-9 w-9 place-items-center rounded-full border border-ink/40">
+            <span className="grid h-9 w-9 place-items-center rounded-full border border-cream/50">
               <ArrowDown size={14} strokeWidth={1.5} />
             </span>
             {t.hero.scroll}
           </a>
         </Reveal>
-        <Reveal delay={800} className="text-sm leading-[1.6] md:text-center">
+        <Reveal immediate delay={800} className="order-first col-span-2 text-sm leading-[1.6] md:order-none md:col-span-1 md:text-center">
           <p className="inline-flex items-center gap-2">
-            <span className={cn("h-1.5 w-1.5 rounded-full", open ? "bg-ink" : "border border-ink")} aria-hidden />
+            <span className={cn("h-1.5 w-1.5 rounded-full", open ? "bg-cream" : "border border-cream")} aria-hidden />
             {open ? t.open : t.closed}
           </p>
           {next ? (
@@ -75,15 +84,15 @@ export function HeroSection({ lang, open, next }: { lang: Lang; open: boolean; n
                 type="button"
                 onClick={() => requestSlot({ doctorId: next.doctorId, date: next.date, slot: next.slot })}
                 title={t.takeSlot}
-                className="border-b border-ink/50 transition-colors hover:border-ink"
+                className="border-b border-cream/50 transition-colors hover:border-cream"
               >
                 {formatDate(next.date, lang)} · <Ltr>{next.slot}</Ltr>
               </button>
             </p>
           ) : null}
         </Reveal>
-        <Reveal delay={900} className="flex md:justify-end">
-          <button type="button" onClick={openBooking} className="btn btn-dark btn-sm">
+        <Reveal immediate delay={900} className="flex justify-end">
+          <button type="button" onClick={openBooking} className="btn btn-light btn-sm">
             {t.hero.bookCta}
             <ArrowUpRight size={14} strokeWidth={1.6} className="rtl:-scale-x-100" />
           </button>
@@ -261,8 +270,17 @@ export function StatementSection({ lang, doctors }: { lang: Lang; doctors: Docto
   );
 }
 
-function Accordion({ id, items, initial = null }: { id: string; items: { head: string; tag?: string; body: string }[]; initial?: number | null }) {
-  const [openIndex, setOpenIndex] = useState<number | null>(initial);
+function Accordion({ id, items, initial = null, active, onSelect }: {
+  id: string;
+  items: { head: string; tag?: string; body: string }[];
+  initial?: number | null;
+  /** Set both to control the open row from outside. */
+  active?: number | null;
+  onSelect?: (index: number | null) => void;
+}) {
+  const [ownIndex, setOwnIndex] = useState<number | null>(initial);
+  const openIndex = active === undefined ? ownIndex : active;
+  const setOpenIndex = onSelect ?? setOwnIndex;
   return (
     <div>
       {items.map((item, index) => {
@@ -303,21 +321,45 @@ function Accordion({ id, items, initial = null }: { id: string; items: { head: s
   );
 }
 
+const STAGE_MONTHS = [1, 3, 6, 12];
+
 export function JourneySection({ d, lang, today }: { d: Dictionary; lang: Lang; today: string }) {
   const t = landing[lang];
+  const [month, setMonth] = useState(12);
+  const [stage, setStage] = useState<number | null>(3);
+
+  function moveTo(next: number) {
+    setMonth(next);
+    setStage(next < 2 ? 0 : next < 4.5 ? 1 : next < 9 ? 2 : 3);
+  }
+
   return (
     <section id="journey" className="scroll-mt-20 bg-cream">
       <div className={cn(WRAP, "grid gap-12 pb-24 md:pb-36 lg:grid-cols-12 lg:gap-10")}>
-        <div className="lg:col-span-4">
+        <div className="lg:sticky lg:top-28 lg:col-span-4 lg:self-start">
           <RevealLines className="display-title" lines={[t.journeyTitle]} />
           <Reveal delay={120}>
             <p className="mt-5 max-w-sm text-sm leading-[1.7] text-muted">{d.timeline.lead}</p>
           </Reveal>
         </div>
         <div className="lg:col-span-7 lg:col-start-6">
+          <Reveal className="mb-14">
+            <GrowthSlider
+              month={month}
+              onChange={moveTo}
+              label={t.growth.label}
+              value={t.growth.value(month)}
+              note={t.growth.note}
+              ticks={t.growth.ticks}
+            />
+          </Reveal>
           <Accordion
             id="journey"
-            initial={0}
+            active={stage}
+            onSelect={(index) => {
+              setStage(index);
+              if (index !== null) setMonth(STAGE_MONTHS[index]);
+            }}
             items={d.timeline.stages.map((stage, index) => ({ head: stage.title, tag: d.timeline.months[index], body: stage.body }))}
           />
           <RecoveryTracker lang={lang} plan={d.admin.docPage.postOp.items} today={today} />

@@ -364,7 +364,7 @@ export function PackagesTab({ d, packages, reload }: Props) {
         />
       ) : (
       <div>
-        <TableWrap minWidth="min-w-[960px]">
+        <TableWrap minWidth="lg:min-w-[860px]">
           <thead>
             <tr>
               <Th>{t.table.name}</Th>
@@ -395,7 +395,7 @@ export function PackagesTab({ d, packages, reload }: Props) {
                       <span className="label-en">{pkg.technique}</span>
                     </Td>
                     <Td>
-                      <span className="font-en whitespace-nowrap">
+                      <span className="font-en whitespace-nowrap" dir="ltr">
                         {isPrp
                           ? c.shed
                           : `${formatNumber(pkg.min_grafts)} – ${formatNumber(pkg.max_grafts)}`}

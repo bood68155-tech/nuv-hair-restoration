@@ -257,14 +257,24 @@ export function Reveal({
   children,
   className,
   delay = 0,
+  immediate = false,
   as: Tag = "div",
 }: {
   children: ReactNode;
   className?: string;
   delay?: number;
+  /** For the first screen: do not wait for a scroll into view. */
+  immediate?: boolean;
   as?: "div" | "section" | "li" | "article" | "figure";
 }) {
-  const { ref, visible } = useInView<HTMLElement>(0.12);
+  const { ref, visible: seen } = useInView<HTMLElement>(0.12);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    if (!immediate) return;
+    const id = requestAnimationFrame(() => setMounted(true));
+    return () => cancelAnimationFrame(id);
+  }, [immediate]);
+  const visible = immediate ? mounted : seen;
   return (
     <Tag
       ref={ref as never}

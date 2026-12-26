@@ -126,6 +126,18 @@ const en = {
   studioBody: "Pick your Norwood stage, the zones you want covered and a technique. The graft range goes straight to your booking.",
   studioAlt: "A surgical team performing a hair transplant under theatre lights",
   studioNote: "The range is an estimate. The doctor confirms the number after examining your donor area.",
+  map: {
+    hint: "Tap a zone on the head to add it to the plan, or use the options beside it.",
+    front: "Front",
+    kept: "Hair you still have",
+    planted: (count: number) => `Planned grafts, one strand for about ${count}`,
+  },
+  growth: {
+    label: "Months after the session",
+    value: (month: number) => (month === 0 ? "Session day" : `Month ${month}`),
+    note: "Drag to move through the first year. An illustration of the usual course; yours may differ.",
+    ticks: ["0", "3", "6", "9", "12"],
+  },
   studioCta: "Book with this plan",
   journeyTitle: "Twelve months, step by step",
   faqTitle: "Good to know",
@@ -197,7 +209,7 @@ const en = {
   },
 };
 
-type Widen<T> = T extends string ? string : T extends readonly (infer U)[] ? Widen<U>[] : { [K in keyof T]: Widen<T[K]> };
+type Widen<T> = T extends (...args: never[]) => unknown ? T : T extends string ? string : T extends readonly (infer U)[] ? Widen<U>[] : { [K in keyof T]: Widen<T[K]> };
 export type Landing = Omit<Widen<typeof en>, "approachLines" | "statementLines" | "resultsLines" | "studioLines" | "closingLines"> &
   Record<"approachLines" | "statementLines" | "resultsLines" | "studioLines" | "closingLines", HeadLine[]>;
 
@@ -320,6 +332,18 @@ const ar: Landing = {
   studioBody: "اختر مرحلة نوروود والمناطق التي تريد تغطيتها والتقنية. ينتقل نطاق البصيلات مباشرة إلى حجزك.",
   studioAlt: "فريق جراحي يجري عملية زراعة شعر تحت أضواء غرفة العمليات",
   studioNote: "النطاق تقديري. يؤكد الطبيب العدد بعد فحص المنطقة المانحة.",
+  map: {
+    hint: "اضغط على منطقة من الرأس لإضافتها إلى الخطة، أو استخدم الخيارات المجاورة.",
+    front: "الأمام",
+    kept: "الشعر الموجود",
+    planted: (count) => `البصيلات المخططة، كل شعرة تمثّل ${count} بصيلات تقريباً`,
+  },
+  growth: {
+    label: "الأشهر بعد الجلسة",
+    value: (month) => (month === 0 ? "يوم الجلسة" : `الشهر ${month}`),
+    note: "اسحب المؤشر لترى السنة الأولى. رسم توضيحي للمسار المعتاد، وقد يختلف من شخص لآخر.",
+    ticks: ["0", "3", "6", "9", "12"],
+  },
   studioCta: "احجز بهذه الخطة",
   journeyTitle: "اثنا عشر شهراً، خطوة بخطوة",
   faqTitle: "معلومات تهمّك",
