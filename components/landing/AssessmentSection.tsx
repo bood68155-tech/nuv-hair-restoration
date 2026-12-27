@@ -1,7 +1,10 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { RiseText, WRAP, Go } from "@/components/landing/Pieces";
+import Link from "next/link";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { GUIDES } from "@/components/landing/photoGuides";
+import { RiseText, Go } from "@/components/landing/Pieces";
+import { WRAP } from "@/lib/wrap";
 import { CASE_TYPES, PHOTO_ANGLES, type PhotoAngle } from "@/lib/clinicRecords";
 import { cn } from "@/lib/cn";
 import type { Lang } from "@/lib/i18n";
@@ -11,19 +14,10 @@ import { NORWOOD_STAGES } from "@/types/clinic";
 
 type CaseType = (typeof CASE_TYPES)[number];
 
-/** Line guides for how to hold the phone. The dashed part is the area the doctor reads. */
-const GUIDES: Record<PhotoAngle, ReactNode> = {
-  front: <><path d="M30 50c0-19 13-31 30-31s30 12 30 31v14c0 20-14 35-30 35S30 84 30 64Z" /><path d="M43 62h9M68 62h9M60 64v10M52 84h16" /><path strokeDasharray="4 4" d="M31 46c5-10 12-12 18-9 8 3 15 3 22 0 6-3 13-1 18 9" /></>,
-  top: <><ellipse cx="60" cy="60" rx="30" ry="39" /><path d="M54 21l6-7 6 7M30 58c-5 0-6 10-1 13M90 58c5 0 6 10 1 13" /><ellipse strokeDasharray="4 4" cx="60" cy="62" rx="17" ry="24" /></>,
-  left: <path d="M78 101V86c10-7 14-17 14-29 0-22-14-37-34-37-18 0-29 11-30 28l-7 15 7 3v9c0 7 4 10 12 9v17M62 56c6-3 11 1 10 7-1 5-5 8-8 8" />,
-  right: <path d="M42 101V86C32 79 28 69 28 57c0-22 14-37 34-37 18 0 29 11 30 28l7 15-7 3v9c0 7-4 10-12 9v17M58 56c-6-3-11 1-10 7 1 5 5 8 8 8" />,
-  donor: <><path d="M45 101V90C34 83 29 71 29 56c0-22 13-36 31-36s31 14 31 36c0 15-5 27-16 34v11" /><path d="M29 54c-6-2-7 11 0 13M91 54c6-2 7 11 0 13" /><path strokeDasharray="4 4" d="M36 58h48c0 13-7 22-13 25H49c-6-3-13-12-13-25Z" /></>,
-};
-
 /** A first opinion from five photos. In the open demo the photos never leave the visitor's device. */
-export function AssessmentSection({ lang, keepsPhotos }: { lang: Lang; keepsPhotos: boolean }) {
+export function AssessmentSection({ lang, keepsPhotos, startCase = "first" }: { lang: Lang; keepsPhotos: boolean; startCase?: CaseType }) {
   const t = landing[lang].assessment;
-  const [caseType, setCaseType] = useState<CaseType>("first");
+  const [caseType, setCaseType] = useState<CaseType>(startCase);
   const [photos, setPhotos] = useState<Partial<Record<PhotoAngle, { url: string; base64: string }>>>({});
   const [reading, setReading] = useState<PhotoAngle | null>(null);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
@@ -83,18 +77,21 @@ export function AssessmentSection({ lang, keepsPhotos }: { lang: Lang; keepsPhot
   }
 
   return (
-    <section id="assessment" className="scroll-mt-10 bg-sand">
-      <div className={cn(WRAP, "py-24 md:py-32")}>
+    <section className="bg-sand">
+      <div className={cn(WRAP, "pb-24 pt-36 md:pb-32 md:pt-44")}>
         <div className="grid gap-6 lg:grid-cols-12 lg:gap-5">
-          <RiseText className="site-heading max-w-[20ch] lg:col-span-5" text={t.title} />
+          <RiseText as="h1" className="site-heading max-w-[20ch] lg:col-span-5" text={t.title} />
           <p className="site-body max-w-[58ch] text-muted lg:col-span-6 lg:col-start-7">{t.lead}</p>
         </div>
 
         {state === "sent" ? (
           <div ref={done} tabIndex={-1} role="status" className="mt-14 border-t border-ink/20 pt-8 outline-none">
-            <h3 className="site-heading">{t.sent.title}</h3>
+            <h2 className="site-heading">{t.sent.title}</h2>
             <p className="site-body mt-4 max-w-[58ch] text-muted">{keepsPhotos ? t.sent.body : t.sent.demo}</p>
-            <button type="button" className="site-link mt-8" onClick={() => { setPhotos({}); setState("idle"); }}>{t.sent.again} <Go /></button>
+            <div className="mt-8 flex flex-wrap gap-x-10 gap-y-5">
+              {keepsPhotos ? null : <Link href="/admin?tab=leads" className="site-link">{t.sent.see} <Go /></Link>}
+              <button type="button" className="site-link" onClick={() => { setPhotos({}); setState("idle"); }}>{t.sent.again} <Go /></button>
+            </div>
           </div>
         ) : (
           <form onSubmit={send} className="mt-14">
@@ -112,7 +109,7 @@ export function AssessmentSection({ lang, keepsPhotos }: { lang: Lang; keepsPhot
             </fieldset>
 
             <div className="mt-14 flex flex-wrap items-baseline justify-between gap-3">
-              <h3 className="site-title">{t.photosTitle}</h3>
+              <h2 className="site-title">{t.photosTitle}</h2>
               <p aria-live="polite" className="site-label tabular-nums">{t.count(count)}</p>
             </div>
             <p className="site-body mt-2 text-muted">{t.photosLead}</p>

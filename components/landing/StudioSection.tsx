@@ -2,7 +2,8 @@
 
 import { useBooking } from "@/components/BookingProvider";
 import { Reveal } from "@/components/landing/Motion";
-import { Go, RiseText, WRAP } from "@/components/landing/Pieces";
+import { Go, RiseText } from "@/components/landing/Pieces";
+import { WRAP } from "@/lib/wrap";
 import { GraftMap } from "@/components/landing/GraftMap";
 import { Ltr } from "@/components/Ltr";
 import { cn } from "@/lib/cn";

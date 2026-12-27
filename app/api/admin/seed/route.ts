@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { ApiException, fail, handleRouteError, ok, readJson } from "@/lib/api";
-import { getSql } from "@/lib/db";
+import { getOwnerSql } from "@/lib/db";
 import { getDatabaseHealth } from "@/lib/dbHealth";
 import { splitSqlStatements } from "@/lib/sqlFile";
 
@@ -16,7 +16,7 @@ const FILES = [
 ] as const;
 
 async function runFile(file: string): Promise<number> {
-  const sql = getSql();
+  const sql = getOwnerSql();
   const source = await readFile(file, "utf8");
   const statements = splitSqlStatements(source);
   for (const statement of statements) {

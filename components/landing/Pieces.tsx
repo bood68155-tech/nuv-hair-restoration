@@ -6,8 +6,6 @@ import { Photo } from "@/components/landing/Photo";
 import { cn } from "@/lib/cn";
 import type { PhotoName } from "@/lib/photos";
 
-export const WRAP = "mx-auto w-full max-w-[1760px] px-5 sm:px-8 lg:px-[2.9vw]";
-
 /** Heading whose words rise out of their own line, one after another. Wraps like normal text. */
 export function RiseText({ as: Tag = "h2", text, className, id }: { as?: "h1" | "h2" | "h3" | "p"; text: string; className?: string; id?: string }) {
   const { ref, visible } = useInView<HTMLElement>(0.2);

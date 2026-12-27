@@ -42,6 +42,14 @@ const en = {
     cut: "Transected follicles", rate: "Transection rate", duration: "Session length", ratio: "Hairs per graft", notes: "Notes", none: "Not recorded", explain: "This record lists what was counted during the session. Keep it: another doctor will need it if you ever plan a second one.",
     signature: "Doctor's signature", print: "Print / PDF", back: "Back to the workspace", missing: "This record does not exist.", demo: "Demo record with invented data",
   },
+  tour: {
+    title: "Try it in three minutes", lead: "Change, add and delete whatever you like. This copy is yours alone.",
+    request: { title: "Send a photo request", text: "Fill the public form as a patient would, then come back here." },
+    leads: { title: "Answer it under Leads", text: "Your request is waiting. Mark it as contacted, then create the patient file." },
+    operations: { title: "Count grafts live", text: "Tap to count, watch the outside-the-body timer, then print the graft record." },
+    photos: { title: "Compare the months", text: "Slide between the photo before the session and month three." },
+    accounts: { title: "Follow the payments", text: "Mark a payment as paid and see who is late." },
+  },
   stats: { leads: "Leads to answer", leadsNote: "New, or a step is due", money: "Late payments", moneyNote: "Open Payments" },
 };
 
@@ -85,6 +93,14 @@ const ar: typeof en = {
     title: "سجل البصيلات", patient: "المريض", doctor: "الطبيب", date: "تاريخ الجلسة", technique: "التقنية", taken: "البصيلات المستخرجة", type: "النوع", grafts: "البصيلات", hairs: "الشعرات", total: "المجموع", placed: "البصيلات المزروعة", zone: "المنطقة",
     cut: "بصيلات مقطوعة", rate: "نسبة القطع", duration: "مدة الجلسة", ratio: "شعرة لكل بصيلة", notes: "ملاحظات", none: "غير مسجّل", explain: "يبيّن هذا السجل ما عُدّ خلال الجلسة. احتفظ به، فأي طبيب سيحتاجه إن خططت لجلسة ثانية.",
     signature: "توقيع الطبيب", print: "طباعة / PDF", back: "العودة إلى اللوحة", missing: "هذا السجل غير موجود.", demo: "سجل للعرض ببيانات تجريبية",
+  },
+  tour: {
+    title: "جرّبها في ثلاث دقائق", lead: "عدّل وأضف واحذف كما تشاء. هذه النسخة لك وحدك.",
+    request: { title: "أرسل طلباً بالصور", text: "املأ النموذج العام كما يفعل المريض، ثم عد إلى هنا." },
+    leads: { title: "رُدّ عليه من الطلبات", text: "طلبك بالانتظار. سجّل التواصل ثم أنشئ ملف المريض." },
+    operations: { title: "عدّ البصيلات مباشرة", text: "اضغط للعدّ، وراقب مؤقّت خارج الجسم، ثم اطبع سجل البصيلات." },
+    photos: { title: "قارن بين الأشهر", text: "حرّك بين صورة ما قبل الجلسة والشهر الثالث." },
+    accounts: { title: "تابع الدفعات", text: "سجّل دفعة واعرف من تأخر." },
   },
   stats: { leads: "طلبات تنتظر رداً", leadsNote: "جديدة أو حان موعد خطوتها", money: "دفعات متأخرة", moneyNote: "افتح الدفعات" },
 };

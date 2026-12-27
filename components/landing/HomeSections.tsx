@@ -8,9 +8,9 @@ import { Wordmark } from "@/components/landing/Brand";
 import { GrowthSlider } from "@/components/landing/GrowthSlider";
 import { Reveal, useScrollProgress } from "@/components/landing/Motion";
 import { Photo } from "@/components/landing/Photo";
-import { Go, RiseText, StepPhoto, WRAP } from "@/components/landing/Pieces";
-import { RecoveryTracker } from "@/components/landing/RecoveryTracker";
-import { LanguageSwitch } from "@/components/landing/SiteHeader";
+import { Go, RiseText, StepPhoto } from "@/components/landing/Pieces";
+import { WRAP } from "@/lib/wrap";
+import { LanguageSwitch, fromPage } from "@/components/landing/SiteHeader";
 import { Ltr } from "@/components/Ltr";
 import type { NextSlot } from "@/lib/availability";
 import { CLINIC_EMAIL, CLINIC_PHONE } from "@/lib/clinic";
@@ -152,7 +152,7 @@ export function TeamSection({ lang, doctors }: { lang: Lang; doctors: Doctor[] }
             <div className="relative aspect-[4/5] overflow-hidden">
               {doctors.map((doctor, index) => (
                 <div key={doctor.id} className={cn("absolute inset-0 transition-[clip-path] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)]", doctor.id === shown.id ? "z-10 [clip-path:inset(0)]" : index < active ? "[clip-path:inset(0_0_100%_0)]" : "[clip-path:inset(100%_0_0_0)]")}>
-                  <DoctorPhoto shape="card" url={doctor.avatar_url} name="" className="h-full w-full !rounded-none" />
+                  <DoctorPhoto shape="card" eager url={doctor.avatar_url} name="" className="h-full w-full !rounded-none" />
                 </div>
               ))}
             </div>
@@ -166,7 +166,7 @@ export function TeamSection({ lang, doctors }: { lang: Lang; doctors: Doctor[] }
                   onMouseEnter={() => setActive(index)}
                   onFocus={() => setActive(index)}
                   onClick={() => setActive(index)}
-                  className={cn("flex w-full items-center gap-4 border-b border-ink/15 py-4 text-start transition-opacity duration-300 lg:items-baseline lg:gap-6 lg:border-0 lg:py-2.5", index === active ? "" : "lg:opacity-50")}
+                  className={cn("flex w-full items-center gap-4 border-b border-ink/15 py-4 text-start transition-colors duration-300 lg:items-baseline lg:gap-6 lg:border-0 lg:py-2.5", index === active ? "" : "lg:text-muted")}
                 >
                   <span className="site-label w-6 shrink-0 text-muted tabular-nums">0{index + 1}</span>
                   <DoctorPhoto shape="card" url={doctor.avatar_url} name="" className="h-20 w-16 shrink-0 !rounded-none lg:hidden" />
@@ -237,7 +237,7 @@ function Accordion({ id, items, initial = null, active, onSelect }: {
 
 const STAGE_MONTHS = [1, 3, 6, 12];
 
-export function JourneySection({ d, lang, today }: { d: Dictionary; lang: Lang; today: string }) {
+export function JourneySection({ d, lang }: { d: Dictionary; lang: Lang }) {
   const t = landing[lang];
   const [month, setMonth] = useState(12);
   const [stage, setStage] = useState<number | null>(3);
@@ -276,7 +276,7 @@ export function JourneySection({ d, lang, today }: { d: Dictionary; lang: Lang; 
             }}
             items={d.timeline.stages.map((stage, index) => ({ head: stage.title, tag: d.timeline.months[index], body: stage.body }))}
           />
-          <RecoveryTracker lang={lang} plan={d.admin.docPage.postOp.items} today={today} />
+          <Link href="/care" className="site-link mt-10">{t.care.cta} <Go /></Link>
         </div>
       </div>
     </section>
@@ -323,7 +323,7 @@ export function ClosingSection({ lang }: { lang: Lang }) {
   );
 }
 
-export function SiteFooter({ lang, whatsapp }: { lang: Lang; whatsapp: string | null }) {
+export function SiteFooter({ lang, whatsapp, inner = false }: { lang: Lang; whatsapp: string | null; inner?: boolean }) {
   const t = landing[lang];
   const { openBooking } = useBooking();
   return (
@@ -344,11 +344,12 @@ export function SiteFooter({ lang, whatsapp }: { lang: Lang; whatsapp: string | 
         <div className="grid gap-10 md:grid-cols-12 md:gap-5">
           <nav aria-label={t.footerPages} className="md:col-span-6">
             <ul className="space-y-1.5">
-              {t.nav.map((item) => <li key={item.href}><a href={item.href} className="site-title hover-line">{item.label}</a></li>)}
+              {t.nav.map((item) => <li key={item.href}><a href={fromPage(item.href, inner)} className="site-title hover-line">{item.label}</a></li>)}
             </ul>
           </nav>
           <ul className="site-label space-y-1.5 md:col-span-3 md:col-start-8">
-            <li><a href="#track" className="hover-line">{t.track.title}</a></li>
+            <li><Link href="/care" className="hover-line">{t.care.short}</Link></li>
+            <li><Link href="/care#track" className="hover-line">{t.track.title}</Link></li>
             <li><Link href="/admin" className="hover-line">{t.clinic}</Link></li>
             <li><LanguageSwitch lang={lang} /></li>
           </ul>

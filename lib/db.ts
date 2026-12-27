@@ -1,10 +1,12 @@
 import { neon, type NeonQueryFunction } from "@neondatabase/serverless";
+import { isDemo, openSandbox, readSandboxId, schemaOf } from "@/lib/sandbox";
 
 /** Row-returning HTTP client: objects per row, no full-result wrapper. */
 export type NeonSql = NeonQueryFunction<false, false>;
 
 declare global {
   var __nuvSql: NeonSql | undefined;
+  var __nuvVisitorSql: NeonSql | undefined;
   var __nuvSqlUrl: string | undefined;
 }
 
@@ -76,12 +78,11 @@ function wait(ms: number): Promise<void> {
  * Wrap the Neon HTTP tagged-template client with a short retry for transient
  * network errors (connection timeouts, resets). Database errors are not retried.
  */
-function createResilientSql(url: string): NeonSql {
-  const base = neon(url);
+function createResilientSql(base: NeonSql, run: (strings: TemplateStringsArray, params: unknown[]) => Promise<unknown>): NeonSql {
   const retrying = async (strings: TemplateStringsArray, ...params: unknown[]) => {
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return await base(strings, ...params);
+        return await run(strings, params);
       } catch (error) {
         const canRetry = isTransientNetworkError(error) && attempt < RETRY_DELAYS_MS.length;
         if (!canRetry) throw error;
@@ -93,20 +94,62 @@ function createResilientSql(url: string): NeonSql {
   return Object.assign(retrying, { query: base.query.bind(base) }) as unknown as NeonSql;
 }
 
+const codeOf = (error: unknown) => (error as { code?: string } | null)?.code;
+
+/**
+ * Runs a query for the current visitor of the open demo.
+ * With a copy of their own they use only that copy. Without one they read the real
+ * tables in a read-only transaction, so Postgres itself refuses any change (25006);
+ * that refusal is what makes the copy, and the change is then repeated there.
+ */
+async function runForVisitor(base: NeonSql, strings: TemplateStringsArray, params: unknown[]): Promise<unknown> {
+  const inSandbox = async (id: string) =>
+    (await base.transaction([base`SELECT set_config('search_path', ${schemaOf(id)}, true)`, base(strings, ...params)]))[1];
+  const id = await readSandboxId();
+  if (id) {
+    try {
+      return await inSandbox(id);
+    } catch (error) {
+      // 42P01: the copy has expired. Anything else is a real answer.
+      if (codeOf(error) !== "42P01") throw error;
+    }
+  }
+  try {
+    return (await base.transaction([base`SELECT set_config('transaction_read_only', 'on', true)`, base(strings, ...params)]))[1];
+  } catch (error) {
+    if (codeOf(error) !== "25006") throw error;
+    return inSandbox(await openSandbox());
+  }
+}
+
 /**
  * Lazy singleton Neon HTTP client. The tagged-template function is safe to
  * reuse across requests and needs no connection pooling. The cache is keyed on
  * the URL so a changed environment (or a preview deployment) rebuilds it.
+ *
+ * getSql() is what routes and pages use. getOwnerSql() reaches the real tables even
+ * in the open demo; only setup code may use it, never anything a visitor sends.
  */
+export function getOwnerSql(): NeonSql {
+  connect();
+  return globalThis.__nuvSql!;
+}
+
 export function getSql(): NeonSql {
+  connect();
+  return isDemo() ? globalThis.__nuvVisitorSql! : globalThis.__nuvSql!;
+}
+
+function connect(): void {
   const { url, source } = resolveDatabaseUrl();
   if (!url) throw new DatabaseNotConfiguredError();
   if (!globalThis.__nuvSql || globalThis.__nuvSqlUrl !== url) {
-    globalThis.__nuvSql = createResilientSql(url);
+    const base = neon(url);
+    globalThis.__nuvSql = createResilientSql(base, (strings, params) => base(strings, ...params));
+    globalThis.__nuvVisitorSql = createResilientSql(base, (strings, params) => runForVisitor(base, strings, params));
     globalThis.__nuvSqlUrl = url;
     console.info(`[db] Using connection string from ${source}.`);
   }
-  return globalThis.__nuvSql;
 }
 
 export interface DatabaseTarget {

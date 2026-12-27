@@ -21,9 +21,14 @@ function check(name, cond, info = "") {
   }
 }
 
+/** Keeps the demo cookie like a browser does, so all calls share one visitor copy. */
+let demoCookie = "";
 async function call(path, init) {
   const headers = new Headers(init?.headers);
+  if (demoCookie && !init?.stranger) headers.set("Cookie", [headers.get("Cookie"), demoCookie].filter(Boolean).join("; "));
   const res = await fetch(BASE + path, { ...init, headers });
+  const set = res.headers.getSetCookie().find((value) => value.startsWith("nuv_demo="));
+  if (set && !init?.stranger) demoCookie = set.split(";")[0];
   const text = await res.text();
   let body = null;
   try {
@@ -75,7 +80,12 @@ try {
     homeAr.text.includes('dir="rtl"') && homeAr.text.includes("نوف لزراعة الشعر"),
   );
   check("Home: language switch in both languages", home.text.includes("عربي") && homeAr.text.includes(">EN<"));
-  check("Home: sections present", ["about", "techniques", "calculator", "scene", "results", "faq", "track", "book"].every((id) => home.text.includes(`id="${id}"`)));
+  check("Home: sections present", ["about", "techniques", "calculator", "scene", "results", "faq", "assessment"].every((id) => home.text.includes(`id="${id}"`)));
+  const care = await call("/care");
+  const form = await call("/assessment?case=repair");
+  check("GET /care and /assessment → 200", care.res.status === 200 && care.text.includes('id="track"') && form.res.status === 200 && form.text.includes('name="phone"'));
+  const lost = await call("/no-such-page");
+  check("Unknown page → designed 404", lost.res.status === 404 && lost.text.includes("This page is not here."));
   check("Home: real photos in place", ["18215475", "21810006", "27138343", "38068749"].every((id) => home.text.includes(`pexels-photo-${id}`)));
   check("Home: before/after photo credited", home.text.includes("Akaciamedical") && home.text.includes("CC BY-SA 4.0"));
   check("Home: package data from DB", home.text.includes("DHI Sapphire") && home.text.includes("FUE Micro") && home.text.includes("PRP Boost"));
@@ -338,7 +348,7 @@ try {
   check("CSV: attachment filename", (csv.res.headers.get("content-disposition") ?? "").includes(`nuv-appointments-${testMonth}.csv`));
   check("CSV: header + test rows present", csv.text.includes("Reference,Date,Time,Patient,Phone") && csv.text.includes(PHONE_B) && !!apptB?.id && csv.text.includes(apptB.id));
   const csvBytes = new Uint8Array(
-    await (await fetch(`${BASE}/api/export/appointments?month=${testMonth}`)).arrayBuffer(),
+    await (await fetch(`${BASE}/api/export/appointments?month=${testMonth}`, { headers: { Cookie: demoCookie } })).arrayBuffer(),
   );
   check("CSV: UTF-8 BOM bytes present", csvBytes[0] === 0xef && csvBytes[1] === 0xbb && csvBytes[2] === 0xbf);
   check("CSV: date column is YYYY-MM-DD", csv.text.includes(`${apptB?.appointment_date ?? "?"},09:00`) || csv.text.includes(`${testDate},09:00`), csv.text.split("\r\n")[1]);
@@ -462,6 +472,20 @@ try {
     time_slot: "10:30",
     booking_source: "website",
   });
+  /* ------------------------- Demo sandbox: nothing real changes ------------------------- */
+  const mine = await call("/api/patients?limit=500");
+  const theirs = await call("/api/patients?limit=500", { stranger: true });
+  check("Visitor sees their own test patients", mine.body?.some((row) => row.phone === PHONE_A));
+  check("Another visitor sees the original data", theirs.body?.length > 0 && !theirs.body.some((row) => [PHONE_A, PHONE_B].includes(row.phone)));
+  const real = await pool.query("SELECT (SELECT COUNT(*) FROM public.patients WHERE phone = ANY($1::text[]))::int AS p, (SELECT COUNT(*) FROM public.doctors WHERE license_number = 'SMOKE-TEST-0001')::int AS d", [[PHONE_A, PHONE_B]]).catch(() => null);
+  if (real) check("The real tables were not touched", real.rows[0].p === 0 && real.rows[0].d === 0);
+  const originalDoctors = JSON.stringify((await call("/api/doctors", { stranger: true })).body);
+  for (const doc of JSON.parse(originalDoctors)) await patch("/api/doctors", { id: doc.id, full_name: "تخريب", is_active: false });
+  check("Renaming every doctor changes only this visitor's copy", JSON.stringify((await call("/api/doctors", { stranger: true })).body) === originalDoctors && !(await call("/api/doctors")).body?.some((doc) => JSON.parse(originalDoctors).some((item) => item.id === doc.id)));
+  await post("/api/workspace", { reset: true });
+  const restored = await call("/api/patients?limit=500");
+  check("Ending the demo brings the original data back", JSON.stringify(restored.body) === JSON.stringify(theirs.body) && JSON.stringify((await call("/api/doctors")).body) === originalDoctors);
+
   check("Past-date booking → 422", pastAppt.res.status === 422, pastAppt.res.status);
 } catch (error) {
   failed += 1;

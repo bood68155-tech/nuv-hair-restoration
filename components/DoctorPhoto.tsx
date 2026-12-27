@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { portraitFace } from "@/lib/demoTeam";
 
 /** Doctor portrait: `card` fills a 4:5 frame, `face` zooms a round avatar on the face. */
-export function DoctorPhoto({ url, name, shape = "face", className }: { url: string | null; name: string; shape?: "face" | "card"; className?: string }) {
+export function DoctorPhoto({ url, name, shape = "face", eager = false, className }: { url: string | null; name: string; shape?: "face" | "card"; /** Load even while clipped away, so a hover never shows an empty frame. */ eager?: boolean; className?: string }) {
   const [failed, setFailed] = useState<string | null>(null);
   const isPexels = url?.startsWith("https://images.pexels.com/") ?? false;
   const src = isPexels ? `${url}?auto=compress&cs=tinysrgb&fit=crop&w=${shape === "card" ? 800 : 400}&h=${shape === "card" ? 1000 : 500}` : url;
@@ -23,7 +23,7 @@ export function DoctorPhoto({ url, name, shape = "face", className }: { url: str
     <span className={cn("relative block shrink-0 overflow-hidden bg-sand", shape === "face" && "rounded-full", className)}>
       {src && failed !== src ? (
         // eslint-disable-next-line @next/next/no-img-element
-        <img src={src} alt={shape === "card" ? name : ""} loading="lazy" onError={() => setFailed(src)} className="absolute max-w-none object-cover" style={frame} />
+        <img src={src} alt={shape === "card" ? name : ""} loading={eager ? "eager" : "lazy"} onError={() => setFailed(src)} className="absolute max-w-none object-cover" style={frame} />
       ) : (
         <span aria-hidden className="absolute inset-0 grid place-items-center text-sm">{initials}</span>
       )}

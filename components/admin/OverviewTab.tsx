@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { ArrowRight, ArrowUpRight, Banknote, CalendarCheck, CalendarDays, Check, Inbox, Package, ScanLine, Tally5, Users, type LucideIcon } from "lucide-react";
+import { DemoTour } from "@/components/admin/DemoTour";
 import { STATUS_STYLE } from "@/components/admin/VisitCard";
 import { WeekLoad } from "@/components/admin/WeekLoad";
 import { DoctorPhoto } from "@/components/DoctorPhoto";
@@ -60,6 +61,7 @@ export function OverviewTab({
   onOpenWeek,
   onOpenPatient,
   reload,
+  demo,
 }: {
   d: Dictionary;
   lang: Lang;
@@ -79,6 +81,8 @@ export function OverviewTab({
   onOpenWeek: () => void;
   onOpenPatient: (patientId: string) => void;
   reload: () => Promise<void>;
+  /** Open demo: show what to try first. */
+  demo: boolean;
 }) {
   const w = workspace[lang];
   const tc = toolsCopy[lang];
@@ -152,6 +156,8 @@ export function OverviewTab({
         <Stat tone={lowCount > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("supplies")} label={tc.stats.stock} value={show(lowCount)} note={lowCount > 0 ? tc.stats.stockNote : tc.stats.stockOk} icon={Package} />
         <Stat tone={lateCount > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("accounts")} label={g.money} value={show(lateCount)} note={lateCount > 0 ? g.moneyNote : w.allClear} icon={Banknote} />
       </div>
+
+      {demo ? <DemoTour lang={lang} onOpenTab={onOpenTab} /> : null}
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.42fr_0.58fr]">
         <div className="min-w-0 space-y-6">

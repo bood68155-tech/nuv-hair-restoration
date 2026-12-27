@@ -1,6 +1,6 @@
 import { clinicNow } from "@/lib/clinic";
 import type { RecordData, RecordKind } from "@/lib/clinicRecords";
-import { getSql } from "@/lib/db";
+import { getOwnerSql } from "@/lib/db";
 import { DEMO_TEAM, pexelsPortrait } from "@/lib/demoTeam";
 import { addDaysISO } from "@/lib/format";
 
@@ -15,7 +15,7 @@ const P = { abdullah: "+966501234781", faisal: "+966551234782", mohammed: "+9665
 const [EMMA, LUCAS, SOPHIE, ANNA] = DEMO_TEAM.map((item) => item.license);
 
 /** Raise this when the tables below change; the change then runs once on the next request. */
-const VERSION = 2;
+const VERSION = 3;
 const KINDS = "'meta', 'operation', 'plan', 'followup', 'course', 'stock', 'lead', 'account', 'photos'";
 
 let ready: { date: string; run: Promise<void> } | null = null;
@@ -33,7 +33,7 @@ export function ensureClinicTools(force = false): Promise<void> {
 
 async function lastRefresh(): Promise<{ date: string; version: number } | null> {
   try {
-    const rows = await getSql()`SELECT data->>'date' AS date, COALESCE((data->>'version')::int, 1) AS version FROM workspace_records WHERE id = ${META_ID}::uuid`;
+    const rows = await getOwnerSql()`SELECT data->>'date' AS date, COALESCE((data->>'version')::int, 1) AS version FROM workspace_records WHERE id = ${META_ID}::uuid`;
     return rows[0] ? { date: String(rows[0].date), version: Number(rows[0].version) } : null;
   } catch (error) {
     if ((error as { code?: string }).code === "42P01") return null;
@@ -42,7 +42,7 @@ async function lastRefresh(): Promise<{ date: string; version: number } | null> 
 }
 
 async function createTable(): Promise<void> {
-  const sql = getSql();
+  const sql = getOwnerSql();
   try {
     await sql`
       CREATE TABLE IF NOT EXISTS workspace_records (
@@ -62,7 +62,7 @@ async function createTable(): Promise<void> {
 
 /** Allows the newer record kinds and adds the photo table. Safe to run more than once. */
 async function upgradeTables(): Promise<void> {
-  const sql = getSql();
+  const sql = getOwnerSql();
   await sql.query(`
     ALTER TABLE workspace_records
       DROP CONSTRAINT IF EXISTS workspace_records_kind_check,
@@ -82,12 +82,14 @@ async function upgradeTables(): Promise<void> {
   } catch (error) {
     if ((error as { code?: string }).code !== "23505") throw error;
   }
+  // One row per visitor copy of the open demo (lib/sandbox.ts).
+  await sql`CREATE TABLE IF NOT EXISTS demo_sandboxes (id TEXT PRIMARY KEY, seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`;
   await sql`CREATE INDEX IF NOT EXISTS idx_clinic_photos_patient ON clinic_photos (patient_id)`;
   await sql`CREATE INDEX IF NOT EXISTS idx_clinic_photos_record ON clinic_photos (record_id)`;
 }
 
 async function upgradeDemoDoctors(): Promise<void> {
-  const sql = getSql();
+  const sql = getOwnerSql();
   for (const item of DEMO_TEAM) {
     const skills = JSON.stringify(item.skills);
     if (item.replaces) {
@@ -109,7 +111,7 @@ async function upgradeDemoDoctors(): Promise<void> {
 async function setup(today: string, force: boolean): Promise<void> {
   const last = await lastRefresh();
   if (last?.date === today && last.version >= VERSION && !force) return;
-  const sql = getSql();
+  const sql = getOwnerSql();
   if (last === null) {
     await createTable();
     await upgradeDemoDoctors();

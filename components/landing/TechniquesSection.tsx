@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useBooking } from "@/components/BookingProvider";
-import { Facts, Go, RiseText, StepPhoto, WRAP } from "@/components/landing/Pieces";
+import { Facts, Go, RiseText, StepPhoto } from "@/components/landing/Pieces";
+import { WRAP } from "@/lib/wrap";
 import { Ltr } from "@/components/Ltr";
 import { cn } from "@/lib/cn";
 import { formatDuration, formatNumber, formatUsd } from "@/lib/format";
