@@ -4,7 +4,7 @@ import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { setSmoothScrollPaused } from "@/components/landing/Motion";
-import { BrandMark } from "@/components/landing/shared";
+import { BrandMark } from "@/components/landing/Brand";
 import type { Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
 

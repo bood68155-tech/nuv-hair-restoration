@@ -1,10 +1,9 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
-import { Reveal, RevealLines } from "@/components/landing/Motion";
+import { Reveal } from "@/components/landing/Motion";
+import { Go, RiseText, WRAP } from "@/components/landing/Pieces";
 import { GraftMap } from "@/components/landing/GraftMap";
-import { toLines } from "@/components/landing/shared";
 import { Ltr } from "@/components/Ltr";
 import { cn } from "@/lib/cn";
 import { defaultZonesForStage } from "@/lib/estimate";
@@ -41,23 +40,21 @@ export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
 
   const pill = (active: boolean) =>
     cn(
-      "rounded-full border px-4 py-2 text-[0.8125rem] transition-colors duration-300",
-      active ? "border-ink bg-ink text-cream" : "border-ink/25 hover:border-ink",
+      "site-label border px-4 py-2.5 transition-colors duration-300",
+      active ? "border-cream bg-cream text-ink" : "border-cream/30 hover:border-cream",
     );
 
   return (
-    <section id="calculator" className="scroll-mt-20 bg-cream">
-      <div className="mx-auto w-full max-w-[1600px] px-5 py-24 sm:px-8 md:py-36 lg:px-[3.75rem]">
-        <div className="grid gap-8 lg:grid-cols-12 lg:items-end">
-          <RevealLines className="display-section lg:col-span-8" lines={toLines(t.studioLines)} />
-          <Reveal delay={150} className="lg:col-span-3 lg:col-start-10">
-            <p className="text-[0.95rem] leading-[1.65] text-ink/75">{t.studioBody}</p>
-          </Reveal>
+    <section id="calculator" className="bg-ink text-cream">
+      <div className={`${WRAP} py-20 md:py-28`}>
+        <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
+          <RiseText className="site-heading lg:col-span-5" text={t.studioTitle} />
+          <p className="site-body max-w-[46ch] text-cream/80 lg:col-span-4 lg:col-start-8">{t.studioBody}</p>
         </div>
 
-        <div className="mt-14 grid gap-4 md:mt-20 lg:grid-cols-12 lg:gap-6">
-          <Reveal className="lg:col-span-7">
-            <div id="scene" className="flex h-full flex-col rounded-[4px] bg-ink p-5 text-cream sm:p-8">
+        <div className="mt-14 grid gap-12 lg:grid-cols-12 lg:gap-5">
+          <Reveal className="lg:col-span-6">
+            <div id="scene" className="flex h-full flex-col ">
               <p className="max-w-md text-sm leading-[1.6] text-cream/80">{t.map.hint}</p>
               <div className="my-4 h-[24rem] sm:h-[34rem] lg:h-auto lg:min-h-[36rem] lg:flex-1">
                 <GraftMap
@@ -77,10 +74,10 @@ export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
             </div>
           </Reveal>
 
-          <Reveal delay={120} className="lg:col-span-5">
-            <div className="flex h-full flex-col rounded-[4px] bg-sand/70 p-6 sm:p-8">
+          <Reveal delay={120} className="lg:col-span-5 lg:col-start-8">
+            <div className="flex h-full flex-col border-t border-cream/15 pt-6">
               <fieldset>
-                <legend className="eyebrow text-muted">{c.stepStage}</legend>
+                <legend className="site-label text-cream/65">{c.stepStage}</legend>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {STAGES.map((stage) => (
                     <button
@@ -89,20 +86,20 @@ export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
                       aria-pressed={norwoodStage === stage}
                       aria-label={`${stage}: ${c.stages[stage]}`}
                       onClick={() => pickStage(stage)}
-                      className={cn("grid h-11 w-11 place-items-center rounded-full border text-sm transition-colors duration-300", norwoodStage === stage ? "border-ink bg-ink text-cream" : "border-ink/25 hover:border-ink")}
+                      className={cn("grid h-11 w-11 site-label place-items-center border transition-colors duration-300", norwoodStage === stage ? "border-cream bg-cream text-ink" : "border-cream/30 hover:border-cream")}
                     >
                       {stage.slice(2)}
                     </button>
                   ))}
                 </div>
-                <p className="mt-3 min-h-6 text-sm text-ink/75">
+                <p className="mt-3 min-h-6 text-sm text-cream/80">
                   {norwoodStage && norwoodStage !== "NW1" ? c.stages[norwoodStage] : ""}
                 </p>
               </fieldset>
 
-              <fieldset className="mt-6 border-t border-ink/20 pt-6">
+              <fieldset className="mt-6 border-t border-cream/15 pt-6">
                 <legend className="sr-only">{c.stepZone}</legend>
-                <p className="eyebrow text-muted">{c.stepZone}</p>
+                <p className="site-label text-cream/65">{c.stepZone}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {SELECTABLE_ZONES.map((zone) => (
                     <button key={zone} type="button" aria-pressed={zones.includes(zone)} onClick={() => toggleZone(zone)} className={pill(zones.includes(zone))}>
@@ -112,9 +109,9 @@ export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
                 </div>
               </fieldset>
 
-              <fieldset className="mt-8 border-t border-ink/20 pt-6">
+              <fieldset className="mt-8 border-t border-cream/15 pt-6">
                 <legend className="sr-only">{c.stepTechnique}</legend>
-                <p className="eyebrow text-muted">{c.stepTechnique}</p>
+                <p className="site-label text-cream/65">{c.stepTechnique}</p>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {TECHNIQUES.map((item) => (
                     <button key={item} type="button" aria-pressed={technique === item} onClick={() => setTechnique(item)} className={pill(technique === item)}>
@@ -125,29 +122,26 @@ export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
               </fieldset>
 
               <div className="mt-auto pt-10" aria-live="polite">
-                <div className="border-t border-ink/50 pt-6">
+                <div className="border-t border-cream/40 pt-6">
                   {estimate ? (
                     <>
-                      <p className="eyebrow text-muted">{isPrp ? c.costLabel : `${c.resultLabel} · ${c.graftsUnit}`}</p>
-                      <p className="display-card mt-3 tabular-nums">
+                      <p className="site-label text-cream/65">{isPrp ? c.costLabel : `${c.resultLabel} · ${c.graftsUnit}`}</p>
+                      <p className="site-heading mt-2 tabular-nums">
                         <Ltr>{isPrp ? cost : `${formatNumber(estimate.min_grafts)} – ${formatNumber(estimate.max_grafts)}`}</Ltr>
                       </p>
                       {isPrp ? null : (
-                        <p className="mt-3 text-sm text-ink/75">
+                        <p className="mt-3 text-sm text-cream/80">
                           {c.costLabel}: <Ltr className="tabular-nums">{cost}</Ltr>
                         </p>
                       )}
-                      <p className="mt-3 text-xs leading-relaxed text-muted">{isPrp ? c.prpNote : c.costNote}</p>
+                      <p className="mt-3 text-xs leading-relaxed text-cream/65">{isPrp ? c.prpNote : c.costNote}</p>
                     </>
                   ) : (
-                    <p className="text-[1.1rem] leading-[1.5]">{c.empty}</p>
+                    <p className="site-title">{c.empty}</p>
                   )}
                 </div>
-                <button type="button" onClick={openBooking} className="circle-link mt-7">
-                  <span className="circle">
-                    <ArrowRight size={14} strokeWidth={1.5} className="rtl:rotate-180" />
-                  </span>
-                  {t.studioCta}
+                <button type="button" onClick={openBooking} className="site-link mt-8">
+                  {t.studioCta} <Go />
                 </button>
               </div>
             </div>

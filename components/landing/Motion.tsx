@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  type CSSProperties,
   type ReactNode,
   useEffect,
   useRef,
@@ -142,114 +141,6 @@ export function useScrollProgress<T extends HTMLElement>(
     };
   }, [mode]);
   return ref;
-}
-
-/**
- * Headline whose lines slide up out of a mask, staggered, when it enters the
- * viewport. Pass each line as a node; use `className` on a line to indent or
- * justify it for the staggered editorial layout.
- */
-export function RevealLines({
-  as: Tag = "h2",
-  lines,
-  className,
-  lineClassName,
-  delay = 0,
-  stagger = 90,
-  immediate = false,
-}: {
-  as?: "h1" | "h2" | "h3" | "p" | "div";
-  lines: Array<ReactNode | { content: ReactNode; className?: string }>;
-  className?: string;
-  lineClassName?: string;
-  delay?: number;
-  stagger?: number;
-  immediate?: boolean;
-}) {
-  const { ref, visible } = useInView<HTMLElement>(0.15);
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    if (!immediate) return;
-    const id = requestAnimationFrame(() => setMounted(true));
-    return () => cancelAnimationFrame(id);
-  }, [immediate]);
-  const shown = immediate ? mounted : visible;
-
-  return (
-    <Tag
-      ref={ref as never}
-      className={cn(className, shown && "is-visible")}
-    >
-      {lines.map((line, index) => {
-        const item =
-          line && typeof line === "object" && "content" in line
-            ? line
-            : { content: line as ReactNode, className: undefined };
-        return (
-          <span
-            key={index}
-            className={cn("line-mask", lineClassName, item.className)}
-          >
-            <span
-              style={{ "--delay": `${delay + index * stagger}ms` } as CSSProperties}
-            >
-              {item.content}
-            </span>
-          </span>
-        );
-      })}
-    </Tag>
-  );
-}
-
-/**
- * Paragraph whose words fill in from faded to full ink as it scrolls through
- * the viewport — a reading guide that follows the visitor.
- */
-export function ScrollWords({
-  text,
-  className,
-  highlight = [],
-}: {
-  text: string;
-  className?: string;
-  /** Words (lower-case, no punctuation) rendered in a medium weight. */
-  highlight?: string[];
-}) {
-  const words = text.split(/\s+/).filter(Boolean);
-  const wordRefs = useRef<Array<HTMLSpanElement | null>>([]);
-  const ref = useScrollProgress<HTMLParagraphElement>("through", (value) => {
-    const lit = value * (words.length + 4) - 2;
-    wordRefs.current.forEach((node, index) => {
-      if (!node) return;
-      const amount = Math.min(1, Math.max(0, lit - index));
-      node.style.opacity = String(0.22 + amount * 0.78);
-    });
-  });
-
-  return (
-    <p ref={ref} className={className}>
-      {words.map((word, index) => {
-        const key = word.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-        return (
-          <span
-            key={`${word}-${index}`}
-            ref={(node) => {
-              wordRefs.current[index] = node;
-            }}
-            className={cn(
-              "transition-opacity duration-300",
-              highlight.includes(key) && "font-medium",
-            )}
-            style={{ opacity: 0.22 }}
-          >
-            {word}
-            {index < words.length - 1 ? " " : ""}
-          </span>
-        );
-      })}
-    </p>
-  );
 }
 
 /** Fades/slides a block in once visible (lighter than RevealLines). */

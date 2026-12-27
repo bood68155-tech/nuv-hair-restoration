@@ -14,7 +14,8 @@ diagonal footer) in its own sage palette, with the NUV hat mark recoloured to ma
 | Hero, intro, focus, approach, doctors, journey, FAQ, footer | `components/landing/HomeSections.tsx` |
 | Packages from the database | `components/landing/TechniquesSection.tsx` |
 | Before/after photo with its credit, guide per stage | `components/landing/ResultsSection.tsx` |
-| Hero hair (canvas, grows in and follows the pointer) | `components/landing/HairHero.tsx` |
+| Lettering, hat drawing, opening, column lines | `components/landing/Brand.tsx` |
+| Headings, stepped photo reveal, fact rows | `components/landing/Pieces.tsx` |
 | Graft calculator with the clickable head map | `components/landing/StudioSection.tsx`, `GraftMap.tsx`, `lib/estimate.ts` |
 | First-year growth slider | `components/landing/GrowthSlider.tsx` |
 | Hair drawing maths, Norwood pattern | `lib/strands.ts` |

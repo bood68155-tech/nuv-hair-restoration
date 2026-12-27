@@ -67,7 +67,7 @@ try {
   check("GET / → 200", home.res.status === 200, home.res.status);
   check(
     "Home default (no cookie): LTR + English hero",
-    home.text.includes('lang="en"') && home.text.includes('dir="ltr"') && home.text.includes("Restoration") && home.text.includes("Book a consultation"),
+    home.text.includes('dir="ltr"') && home.text.includes("NUV Hair Restoration, a hair transplant clinic concept"),
   );
   const homeAr = await call("/", { headers: { Cookie: "nuv_lang=ar" } });
   check(
@@ -76,7 +76,7 @@ try {
   );
   check("Home: language switch in both languages", home.text.includes("عربي") && homeAr.text.includes(">EN<"));
   check("Home: sections present", ["about", "techniques", "calculator", "scene", "results", "faq", "track", "book"].every((id) => home.text.includes(`id="${id}"`)));
-  check("Home: real photos in place", ["12474260", "21810006", "27138343", "38068749"].every((id) => home.text.includes(`pexels-photo-${id}`)));
+  check("Home: real photos in place", ["18215475", "21810006", "27138343", "38068749"].every((id) => home.text.includes(`pexels-photo-${id}`)));
   check("Home: before/after photo credited", home.text.includes("Akaciamedical") && home.text.includes("CC BY-SA 4.0"));
   check("Home: package data from DB", home.text.includes("DHI Sapphire") && home.text.includes("FUE Micro") && home.text.includes("PRP Boost"));
   const img = await fetch(`${BASE}/images/hero-portrait.png`);

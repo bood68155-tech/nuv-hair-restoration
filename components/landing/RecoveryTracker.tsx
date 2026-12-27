@@ -48,10 +48,10 @@ export function RecoveryTracker({ lang, plan, today }: { lang: Lang; plan: { whe
   const step = day === null || day < 0 ? null : (plan[STEP_END.findIndex((end) => day <= end)] ?? null);
 
   return (
-    <div className="mt-10 grid gap-8 rounded-[4px] bg-sand/70 p-6 sm:grid-cols-2 sm:p-8">
+    <div className="mt-10 grid gap-8 bg-sand p-6 sm:grid-cols-2 sm:p-8">
       <div>
-        <h3 className="text-[22px] leading-snug">{t.title}</h3>
-        <p className="mt-3 max-w-[46ch] text-[15px] leading-[1.75] text-muted">{t.lead}</p>
+        <h3 className="site-title">{t.title}</h3>
+        <p className="mt-3 max-w-[46ch] site-body text-muted">{t.lead}</p>
       </div>
       <div>
         <label htmlFor="session-date" className="text-sm">{t.label}</label>
@@ -65,11 +65,11 @@ export function RecoveryTracker({ lang, plan, today }: { lang: Lang; plan: { whe
                 <p>{t.future}</p>
               ) : step ? (
                 <>
-                  <p className="text-3xl tracking-[-0.03em]">
+                  <p className="site-heading">
                     {t.day} <span className="font-en tabular-nums">{day}</span>
                   </p>
                   <p className="mt-4 text-sm text-muted">{t.now} · {step.when}</p>
-                  <p className="mt-1.5 text-[15px] leading-[1.75]">{step.text}</p>
+                  <p className="mt-1.5 site-body">{step.text}</p>
                 </>
               ) : (
                 <p>{t.done}</p>

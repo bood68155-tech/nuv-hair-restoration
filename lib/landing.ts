@@ -1,11 +1,5 @@
 import type { Lang } from "@/lib/i18n";
 
-/** One line of a staggered headline. "a|b" pushes the two words apart. */
-export interface HeadLine {
-  text: string;
-  at?: string;
-}
-
 /** Copy for the public page. The booking form and the admin keep theirs in lib/i18n.ts. */
 const en = {
   nav: [
@@ -26,12 +20,12 @@ const en = {
   skip: "Skip to content",
   close: "Close",
   hero: {
-    l1: "Clinic for",
-    l2: ["Hairline", "&"],
-    l3: "Restoration",
-    l4: "by NUV® Studio · Gaza",
-    scroll: "Scroll to discover",
-    bookCta: "Book a consultation",
+    title: "NUV Hair Restoration, a hair transplant clinic concept by NUV Studio in Gaza",
+    alt: "Portrait of a blue-eyed man with thick, combed-back hair and a teal scarf",
+    left: "A hair restoration clinic by NUV® Studio, Gaza.",
+    right: "Every graft placed at its own angle.",
+    one: "Hair transplant and hairline design, planned on your own face.",
+    scroll: "Explore",
   },
   open: "Open now",
   closed: "Closed now",
@@ -46,31 +40,31 @@ const en = {
     ["97%", "graft survival rate (demo)"],
     ["12 months", "of documented follow-up (demo)"],
   ],
-  focus: {
-    aria: "Your hairline, precisely in focus",
-    alt: "Close view of a man’s hairline, his fingers resting at the temple",
-    lines: ["Your hairline", "is precisely", "in focus"],
-    body: "Height, corners, density and direction are decided on your face before any graft is moved.",
-  },
-  approachLines: [
-    { text: "What sets", at: "indent" },
-    { text: "our|method" },
-    { text: "apart", at: "end" },
+  statement: "A hairline should look like it was always yours.",
+  statementAlt: "Bearded man in a navy jacket, turned to the side, with full swept-back hair",
+  looks: [
+    "Man in a leather jacket with thick swept-back hair",
+    "Man in a white blazer with dense blond curls",
   ],
+  looksTitle: "Short, swept back or curly. The line comes first.",
+  looksNote: "Stock photos of models, not NUV patients or results.",
+  inView: "In view:",
+  modelTitle: "The method that makes it hold.",
+  modelBody: "Three decisions made before the session. They matter more than the tool.",
+  modelAlt: "Surgical team at work under theatre lights",
+  closing: "Your hairline is a drawing first. Let us start with the pencil.",
+  footerTitle: "Good hair takes a plan. Let's talk.",
+  backToTop: "Back to top",
   distinctions: [
     { title: "A line drawn for your face", body: "The doctor reads your forehead, temples and growth direction, then marks the line with you. You approve the drawing before the session starts." },
     { title: "The donor area comes first", body: "Grafts at the back of the head do not grow back. We spread the extraction and stop at a safe limit, so the area still looks full years later." },
     { title: "Everything on paper", body: "Graft count, technique, price and aftercare are written down before the session. The same file follows you through every review." },
   ],
   techniquesTitle: "Our Techniques",
-  prev: "Previous",
-  next: "Next",
-  hide: "Hide details",
-  learn: "Learn more",
   from: "from",
+  ideal: "Suited to",
   included: "What’s included",
   beforeVisit: "Before your visit",
-  atGlance: "At a glance",
   bookThis: "Book this technique",
   details: {
     "DHI Sapphire": {
@@ -91,19 +85,8 @@ const en = {
     "Wash your hair the same morning and leave it free of gel or spray.",
     "Wear a shirt that opens at the front.",
   ],
-  statementLines: [
-    { text: "Looking for" },
-    { text: "natural,", at: "indent" },
-    { text: "lasting", at: "end" },
-    { text: "density" },
-  ],
   statementBody: "Good work is mostly restraint. A line that sits too low or too straight gives itself away. We leave small irregularities on purpose, use single hairs at the front and keep enough donor hair for the years ahead.",
-  statementAlt: "Profile of a man in a white shirt running his hand through thick dark hair",
-  resultsLines: [
-    { text: "The result" },
-    { text: "is in the", at: "indent" },
-    { text: "details", at: "end" },
-  ],
+  resultsTitle: "The result is in the details.",
   resultsIntro: "Small changes at the temples change the whole frame of the face. Below, what the plan usually covers at each stage.",
   cases: [
     { title: "Receding temples", body: "The corners are rebuilt with single-hair grafts so the frame of the face returns without lowering the line." },
@@ -118,13 +101,8 @@ const en = {
   resultBody: "On the left, the doctor has marked the area to fill at both temples. On the right, the corners are closed and the natural point in the middle is kept.",
   resultNote: "A real case from another clinic, shown to explain the idea. Not a NUV patient or result, and results differ from person to person. Photo:",
   compare: { before: "Before", after: "After" },
-  studioLines: [
-    { text: "Your plan," },
-    { text: "worked out", at: "indent" },
-    { text: "in numbers", at: "end" },
-  ],
+  studioTitle: "Your plan, worked out in numbers.",
   studioBody: "Pick your Norwood stage, the zones you want covered and a technique. The graft range goes straight to your booking.",
-  studioAlt: "A surgical team performing a hair transplant under theatre lights",
   studioNote: "The range is an estimate. The doctor confirms the number after examining your donor area.",
   map: {
     hint: "Tap a zone on the head to add it to the plan, or use the options beside it.",
@@ -142,8 +120,6 @@ const en = {
   journeyTitle: "Twelve months, step by step",
   faqTitle: "Good to know",
   faqIntro: "What people ask most before a first visit. If your question is not here, call us.",
-  readyEyebrow: "Ready for the first step?",
-  closingLines: [{ text: "Let us draw" }, { text: "your hairline" }],
   dialogTag: "Consultation booking",
   teamTitle: "Our Doctors",
   years: "years of experience",
@@ -210,8 +186,7 @@ const en = {
 };
 
 type Widen<T> = T extends (...args: never[]) => unknown ? T : T extends string ? string : T extends readonly (infer U)[] ? Widen<U>[] : { [K in keyof T]: Widen<T[K]> };
-export type Landing = Omit<Widen<typeof en>, "approachLines" | "statementLines" | "resultsLines" | "studioLines" | "closingLines"> &
-  Record<"approachLines" | "statementLines" | "resultsLines" | "studioLines" | "closingLines", HeadLine[]>;
+export type Landing = Widen<typeof en>;
 
 const ar: Landing = {
   nav: [
@@ -232,12 +207,12 @@ const ar: Landing = {
   skip: "انتقل إلى المحتوى",
   close: "إغلاق",
   hero: {
-    l1: "عيادة",
-    l2: ["زراعة", "الشعر"],
-    l3: "والترميم",
-    l4: "من استوديو نوف · غزة",
-    scroll: "مرّر للاكتشاف",
-    bookCta: "احجز استشارة",
+    title: "نوف لزراعة الشعر، مفهوم عيادة من استوديو نوف في غزة",
+    alt: "بورتريه لرجل أزرق العينين بشعر كثيف مصفف للخلف ووشاح أزرق مخضر",
+    left: "عيادة لزراعة الشعر من استوديو نوف، غزة.",
+    right: "كل بصيلة بزاويتها.",
+    one: "زراعة الشعر وتصميم خطه، بخطة مرسومة على وجهك أنت.",
+    scroll: "استكشف",
   },
   open: "مفتوح الآن",
   closed: "مغلق الآن",
@@ -252,31 +227,28 @@ const ar: Landing = {
     ["97%", "معدل بقاء البصيلات (تجريبي)"],
     ["12 شهراً", "من المتابعة الموثقة (تجريبي)"],
   ],
-  focus: {
-    aria: "خط شعرك محور اهتمامنا",
-    alt: "لقطة قريبة لخط شعر رجل وأصابعه عند الصدغ",
-    lines: ["خط شعرك", "محور", "اهتمامنا"],
-    body: "الارتفاع والزوايا والكثافة والاتجاه، كلها تُحدَّد على وجهك قبل نقل أي بصيلة.",
-  },
-  approachLines: [
-    { text: "ما الذي", at: "indent" },
-    { text: "يميّز|طريقتنا" },
-    { text: "عن غيرها", at: "end" },
-  ],
+  statement: "خط الشعر الجيد يبدو كأنه كان لك دائماً.",
+  statementAlt: "رجل ملتحٍ بسترة كحلية ينظر جانباً بشعر كثيف مصفف للخلف",
+  looks: ["رجل بسترة جلدية وشعر كثيف مصفف للخلف", "رجل بسترة بيضاء وشعر أشقر مجعّد كثيف"],
+  looksTitle: "قصير أو مصفف للخلف أو مجعّد، الخط يأتي أولاً.",
+  looksNote: "صور موديلات من مكتبة صور، وليست لمرضى نوف أو نتائجها.",
+  inView: "المعروض الآن:",
+  modelTitle: "الطريقة التي تجعل النتيجة تدوم.",
+  modelBody: "ثلاثة قرارات تُتخذ قبل الجلسة، وهي أهم من الأداة نفسها.",
+  modelAlt: "فريق جراحي يعمل تحت أضواء غرفة العمليات",
+  closing: "خط شعرك رسمة قبل أي شيء. دعنا نبدأ بالقلم.",
+  footerTitle: "الشعر الجيد يحتاج خطة. لنتحدث.",
+  backToTop: "إلى الأعلى",
   distinctions: [
     { title: "خط مرسوم لوجهك", body: "يقرأ الطبيب جبهتك وصدغيك واتجاه نمو شعرك، ثم يرسم الخط معك. توافق على الرسم قبل أن تبدأ الجلسة." },
     { title: "المنطقة المانحة أولاً", body: "البصيلات المأخوذة من خلف الرأس لا تنمو من جديد. لذلك نوزّع الاستخراج ونتوقف عند حدّ آمن، لتبقى المنطقة ممتلئة بعد سنوات." },
     { title: "كل شيء مكتوب", body: "عدد البصيلات والتقنية والسعر والعناية اللاحقة، كلها مكتوبة قبل الجلسة. والملف نفسه يرافقك في كل مراجعة." },
   ],
   techniquesTitle: "تقنياتنا",
-  prev: "السابق",
-  next: "التالي",
-  hide: "إخفاء التفاصيل",
-  learn: "اعرف المزيد",
   from: "ابتداءً من",
+  ideal: "تناسب",
   included: "ماذا تشمل",
   beforeVisit: "قبل زيارتك",
-  atGlance: "نظرة سريعة",
   bookThis: "احجز هذه التقنية",
   details: {
     "DHI Sapphire": {
@@ -297,19 +269,8 @@ const ar: Landing = {
     "اغسل شعرك صباح اليوم نفسه، واتركه بدون جل أو مثبّت.",
     "ارتدِ قميصاً يُفتح من الأمام.",
   ],
-  statementLines: [
-    { text: "تبحث عن" },
-    { text: "كثافة", at: "indent" },
-    { text: "طبيعية", at: "end" },
-    { text: "تدوم؟" },
-  ],
   statementBody: "العمل الجيد في معظمه اعتدال. الخط المنخفض جداً أو المستقيم جداً يفضح نفسه. لذلك نترك تعرّجات صغيرة عن قصد، ونزرع شعرات مفردة في المقدمة، ونحافظ على مخزون كافٍ للسنوات القادمة.",
-  statementAlt: "رجل بقميص أبيض من الجانب يمرّر يده في شعر داكن كثيف",
-  resultsLines: [
-    { text: "سرّ النتيجة" },
-    { text: "في", at: "indent" },
-    { text: "التفاصيل", at: "end" },
-  ],
+  resultsTitle: "سرّ النتيجة في التفاصيل.",
   resultsIntro: "تغيير صغير عند الصدغين يغيّر إطار الوجه كله. وفي الأسفل ما تشمله الخطة عادةً في كل مرحلة.",
   cases: [
     { title: "تراجع الصدغين", body: "نعيد بناء الزاويتين ببصيلات مفردة الشعرة، فيعود إطار الوجه دون إنزال الخط." },
@@ -324,13 +285,8 @@ const ar: Landing = {
   resultBody: "في الصورة اليسرى رسم الطبيب المساحة التي ستُملأ عند الصدغين. وفي اليمنى امتلأت الزاويتان وبقيت النقطة الطبيعية في الوسط.",
   resultNote: "حالة حقيقية من عيادة أخرى نعرضها لتوضيح الفكرة. ليست مريضاً ولا نتيجة لدى نوف، وتختلف النتائج من شخص لآخر. الصورة:",
   compare: { before: "قبل", after: "بعد" },
-  studioLines: [
-    { text: "خطتك،" },
-    { text: "محسوبة", at: "indent" },
-    { text: "بالأرقام", at: "end" },
-  ],
+  studioTitle: "خطتك محسوبة بالأرقام.",
   studioBody: "اختر مرحلة نوروود والمناطق التي تريد تغطيتها والتقنية. ينتقل نطاق البصيلات مباشرة إلى حجزك.",
-  studioAlt: "فريق جراحي يجري عملية زراعة شعر تحت أضواء غرفة العمليات",
   studioNote: "النطاق تقديري. يؤكد الطبيب العدد بعد فحص المنطقة المانحة.",
   map: {
     hint: "اضغط على منطقة من الرأس لإضافتها إلى الخطة، أو استخدم الخيارات المجاورة.",
@@ -348,8 +304,6 @@ const ar: Landing = {
   journeyTitle: "اثنا عشر شهراً، خطوة بخطوة",
   faqTitle: "معلومات تهمّك",
   faqIntro: "أكثر ما يسأل عنه الناس قبل الزيارة الأولى. إن لم تجد سؤالك هنا، اتصل بنا.",
-  readyEyebrow: "جاهز للخطوة الأولى؟",
-  closingLines: [{ text: "دعنا نرسم" }, { text: "خط شعرك" }],
   dialogTag: "حجز استشارة",
   teamTitle: "أطباؤنا",
   years: "سنة خبرة",

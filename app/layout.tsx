@@ -2,6 +2,9 @@ import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import "@fontsource-variable/inter-tight";
 import "@fontsource-variable/readex-pro";
+import "@fontsource-variable/jetbrains-mono";
+import "@fontsource/ibm-plex-sans-arabic/400.css";
+import "@fontsource/ibm-plex-sans-arabic/600.css";
 import "./globals.css";
 import { DIR, getDictionary } from "@/lib/i18n";
 import { getLang } from "@/lib/lang";
@@ -25,7 +28,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#e8eae0",
+  themeColor: "#16151e",
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

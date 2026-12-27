@@ -43,11 +43,11 @@ export function TrackRequest({ d, lang }: { d: Dictionary; lang: Lang }) {
   }
 
   return (
-    <div id="track" className="shell scroll-mt-28 pb-24 pt-10">
-      <div className="grid gap-8 border-t border-ink/50 pt-8 lg:grid-cols-12">
+    <div id="track" className="mx-auto w-full max-w-[1760px] scroll-mt-10 px-5 pb-24 sm:px-8 md:pb-32 lg:px-[2.9vw]">
+      <div className="grid gap-8 border-t border-ink/15 pt-10 lg:grid-cols-12 lg:gap-5">
         <div className="lg:col-span-4">
-          <h3 className="text-[22px] leading-snug">{t.title}</h3>
-          <p className="mt-3 text-[15px] leading-[1.75] text-muted">{t.lead}</p>
+          <h3 className="site-heading">{t.title}</h3>
+          <p className="mt-3 site-body text-muted">{t.lead}</p>
         </div>
         <div className="lg:col-span-7 lg:col-start-6">
           <form onSubmit={check} className="grid gap-4 sm:grid-cols-[1.4fr_1fr_auto] sm:items-end">

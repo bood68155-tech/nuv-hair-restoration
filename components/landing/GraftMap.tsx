@@ -77,13 +77,13 @@ function createScene(plan: { current: Plan }): CanvasScene {
       ctx.translate(left, top);
       ctx.scale(scale, scale);
       ctx.lineCap = "round";
-      ctx.fillStyle = "#2a3731";
+      ctx.fillStyle = "#24232f";
       ctx.beginPath();
       ctx.ellipse(HEAD.cx, HEAD.cy, HEAD.rx, HEAD.ry, 0, 0, Math.PI * 2);
       ctx.fill();
       const base = new Path2D();
       for (const item of own) strand(base, item, 1);
-      ctx.strokeStyle = "rgba(174, 191, 177, 0.62)";
+      ctx.strokeStyle = "rgba(205, 204, 212, 0.55)";
       ctx.lineWidth = 0.55;
       ctx.stroke(base);
 

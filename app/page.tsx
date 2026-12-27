@@ -1,16 +1,17 @@
 import { BookingProvider } from "@/components/BookingProvider";
 import { BookingDialog } from "@/components/landing/BookingDialog";
 import { BookingEngine } from "@/components/landing/BookingEngine";
+import { GridLines, Opening } from "@/components/landing/Brand";
 import {
   ApproachSection,
   ClosingSection,
   FaqSection,
-  FocusSection,
   HeroSection,
   IntroSection,
   JourneySection,
+  LooksSection,
   SiteFooter,
-  StatementSection,
+  TeamSection,
 } from "@/components/landing/HomeSections";
 import { SmoothScroll } from "@/components/landing/Motion";
 import { ResultsSection } from "@/components/landing/ResultsSection";
@@ -39,32 +40,33 @@ export default async function HomePage() {
 
   return (
     <BookingProvider>
-      <SmoothScroll />
-      <a
-        href="#main"
-        className="fixed start-4 top-3 z-[120] -translate-y-24 rounded-full bg-ink px-4 py-2 text-xs font-medium text-cream transition-transform focus:translate-y-0"
-      >
-        {t.skip}
-      </a>
-      <SiteHeader lang={lang} />
-      <main id="main" className="overflow-x-clip">
-        <HeroSection lang={lang} open={isClinicOpen(now)} next={next} />
-        <IntroSection lang={lang} />
-        <FocusSection lang={lang} />
-        <ApproachSection lang={lang} />
-        <TechniquesSection d={d} lang={lang} packages={packages} fallback={fallback} />
-        <StatementSection lang={lang} doctors={doctors} />
-        <ResultsSection lang={lang} />
-        <StudioSection d={d} lang={lang} />
-        <JourneySection d={d} lang={lang} today={now.date} />
-        <FaqSection lang={lang} />
-        <ClosingSection lang={lang} />
-        <TrackRequest d={d} lang={lang} />
-      </main>
-      <SiteFooter lang={lang} whatsapp={whatsappUrl(t.whatsappMessage)} />
-      <BookingDialog lang={lang}>
-        <BookingEngine d={d} lang={lang} packages={packages} doctors={doctors} minDate={now.date} />
-      </BookingDialog>
+      <div className="site">
+        <SmoothScroll />
+        <a href="#intro" className="site-label fixed start-4 top-3 z-[210] -translate-y-24 bg-ink px-4 py-3 text-cream focus:translate-y-0">
+          {t.skip}
+        </a>
+        <Opening left={t.hero.left} right={t.hero.right} />
+        <SiteHeader lang={lang} />
+        <main id="main" className="relative z-10 overflow-x-clip bg-cream">
+          <HeroSection lang={lang} open={isClinicOpen(now)} next={next} />
+          <IntroSection lang={lang} />
+          <TechniquesSection d={d} lang={lang} packages={packages} fallback={fallback} />
+          <LooksSection lang={lang} />
+          <ApproachSection lang={lang} />
+          <TeamSection lang={lang} doctors={doctors} />
+          <ResultsSection lang={lang} />
+          <StudioSection d={d} lang={lang} />
+          <JourneySection d={d} lang={lang} today={now.date} />
+          <FaqSection lang={lang} />
+          <TrackRequest d={d} lang={lang} />
+          <ClosingSection lang={lang} />
+        </main>
+        <SiteFooter lang={lang} whatsapp={whatsappUrl(t.whatsappMessage)} />
+        <GridLines />
+        <BookingDialog lang={lang}>
+          <BookingEngine d={d} lang={lang} packages={packages} doctors={doctors} minDate={now.date} />
+        </BookingDialog>
+      </div>
     </BookingProvider>
   );
 }

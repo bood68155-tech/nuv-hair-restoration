@@ -22,7 +22,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { DoctorPhoto } from "@/components/DoctorPhoto";
-import { BrandMark } from "@/components/landing/shared";
+import { BrandMark } from "@/components/landing/Brand";
 import { LanguageSwitch } from "@/components/landing/SiteHeader";
 import { AppointmentsTab } from "@/components/admin/AppointmentsTab";
 import { DiagnosticsPanel, type SourceFailure } from "@/components/admin/DiagnosticsPanel";

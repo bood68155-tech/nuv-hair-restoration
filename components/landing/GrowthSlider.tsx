@@ -5,7 +5,7 @@ import { useCanvas, type CanvasScene } from "@/components/landing/useCanvas";
 import { clamp01, seeded } from "@/lib/strands";
 
 interface Hair { x: number; lean: number; bend: number; full: number; sheds: number; starts: number; tone: number }
-const TONES = ["#17201c", "#3d5146", "#96592f"];
+const TONES = ["#16151e", "#54535f", "#a5683c"];
 
 /** Usual course: short stubble, shedding in the first weeks, new growth from about month three. */
 function lengthAt(month: number, item: Hair): number {
@@ -80,8 +80,8 @@ export function GrowthSlider({ month, onChange, label, value, note, ticks }: {
   return (
     <div>
       <div className="flex flex-col justify-between gap-x-6 gap-y-3 sm:flex-row sm:items-end">
-        <p className="display-card tabular-nums" aria-hidden>{value}</p>
-        <p className="max-w-[17rem] text-xs sm:text-end leading-[1.6] text-muted">{note}</p>
+        <p className="site-heading tabular-nums" aria-hidden>{value}</p>
+        <p className="max-w-[34ch] site-body sm:text-end text-muted">{note}</p>
       </div>
       <div aria-hidden className="relative mt-6 h-36 border-b border-ink sm:h-48">
         <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />

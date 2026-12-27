@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "lucide-react";
 import { DoctorPhoto } from "@/components/DoctorPhoto";
-import { BrandMark } from "@/components/landing/shared";
+import { BrandMark } from "@/components/landing/Brand";
 import { Photo } from "@/components/landing/Photo";
 import { LanguageSwitch } from "@/components/landing/SiteHeader";
 import { cn } from "@/lib/cn";

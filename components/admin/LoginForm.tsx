@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { ArrowLeft, ArrowRight, LockKeyhole } from "lucide-react";
 import { Photo } from "@/components/landing/Photo";
-import { BrandMark } from "@/components/landing/shared";
+import { BrandMark } from "@/components/landing/Brand";
 import { LanguageSwitch } from "@/components/landing/SiteHeader";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";

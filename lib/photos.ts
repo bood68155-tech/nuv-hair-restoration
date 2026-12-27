@@ -5,14 +5,14 @@
  * To use your own photo, put it in public/images and set `src` to "/images/your-file.jpg".
  */
 export const PHOTOS = {
-  focus: { src: pexels(12474260), page: "https://www.pexels.com/photo/a-close-up-shot-of-a-man-touching-his-head-12474260/" },
-  examine: { src: pexels(29648642), page: "https://www.pexels.com/photo/dermatology-treatment-session-in-clinic-29648642/" },
-  donor: { src: pexels(6487911), page: "https://www.pexels.com/photo/mans-close-crop-hairstyle-6487911/" },
-  written: { src: pexels(39192334), page: "https://www.pexels.com/photo/doctor-discussing-medical-report-with-patient-39192334/" },
+  hero: { src: pexels(18215475), page: "https://www.pexels.com/photo/18215475/" },
+  suit: { src: pexels(36807010), page: "https://www.pexels.com/photo/36807010/" },
+  leather: { src: pexels(3775534), page: "https://www.pexels.com/photo/3775534/" },
+  curls: { src: pexels(10617536), page: "https://www.pexels.com/photo/10617536/" },
+  closing: { src: pexels(2128810), page: "https://www.pexels.com/photo/2128810/" },
   dhi: { src: pexels(21810006), page: "https://www.pexels.com/photo/surgeon-operating-on-a-patient-head-21810006/" },
   fue: { src: pexels(27138343), page: "https://www.pexels.com/photo/a-person-in-gloves-is-cutting-a-piece-of-bread-27138343/" },
   prp: { src: pexels(38068749), page: "https://www.pexels.com/photo/laboratory-test-tubes-with-blood-samples-in-holder-38068749/" },
-  density: { src: pexels(37825462), page: "https://www.pexels.com/photo/side-profile-of-thoughtful-man-in-white-shirt-37825462/" },
   theatre: { src: pexels(20845681), page: "https://www.pexels.com/photo/photo-of-a-man-getting-a-hair-transplant-surgery-20845681/" },
 } as const;
 

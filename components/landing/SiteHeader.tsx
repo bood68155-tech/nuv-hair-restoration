@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { setSmoothScrollPaused } from "@/components/landing/Motion";
-import { BrandMark } from "@/components/landing/shared";
+import { BrandMark } from "@/components/landing/Brand";
+import { Go } from "@/components/landing/Pieces";
 import { cn } from "@/lib/cn";
 import { CLINIC_PHONE } from "@/lib/clinic";
 import type { Lang } from "@/lib/i18n";
@@ -32,7 +33,7 @@ export function LanguageSwitch({ lang, className }: { lang: Lang; className?: st
         writeLanguage(next);
         start(() => router.refresh());
       }}
-      className={cn("lang-switch eyebrow transition-opacity hover:opacity-55", pending && "opacity-50", className)}
+      className={cn("lang-switch site-label hover-line", pending && "opacity-50", className)}
     >
       {t.switchLabel}
     </button>
@@ -43,10 +44,21 @@ export function SiteHeader({ lang }: { lang: Lang }) {
   const t = landing[lang];
   const { openBooking } = useBooking();
   const [solid, setSolid] = useState(false);
+  const [away, setAway] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  // Over the hero the bar is part of the picture. Below it, the bar leaves on the way down and returns on the way up.
   useEffect(() => {
-    const update = () => setSolid(window.scrollY > window.innerHeight * 0.72);
+    let last = window.scrollY;
+    const update = () => {
+      const now = window.scrollY;
+      const past = now > window.innerHeight * 0.8;
+      setSolid(past);
+      if (Math.abs(now - last) > 6) {
+        setAway(past && now > last);
+        last = now;
+      }
+    };
     update();
     window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);
@@ -66,37 +78,33 @@ export function SiteHeader({ lang }: { lang: Lang }) {
     };
   }, [menuOpen]);
 
-  const arrow = <ArrowUpRight size={12} strokeWidth={1.6} className="rtl:-scale-x-100" />;
-
   return (
     <header
       className={cn(
-        "fixed inset-x-0 top-0 z-50 border-b border-ink/80 transition-colors duration-500",
-        solid || menuOpen ? "bg-cream" : "bg-transparent",
+        "site-header fixed inset-x-0 top-0 z-50 transition-[transform,background-color,color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] focus-within:translate-y-0",
+        solid || menuOpen ? "bg-cream text-ink" : "bg-transparent text-cream",
+        away && !menuOpen && "-translate-y-full",
       )}
     >
-      <div className="mx-auto flex h-[4.4rem] w-full max-w-[1600px] items-center justify-between gap-6 px-5 sm:px-8 lg:px-[3.75rem]">
+      <div className="mx-auto flex h-[4.4rem] w-full max-w-[1760px] items-center justify-between gap-6 px-5 sm:px-8 lg:px-[2.9vw]">
         <a href="#top" aria-label={t.homeLabel}>
-          <BrandMark sub={t.brandSub} />
+          <BrandMark light={!solid && !menuOpen} />
         </a>
 
-        <nav aria-label={t.footerPages} className="hidden items-center gap-9 lg:flex">
+        <nav aria-label={t.footerPages} className="ms-auto hidden items-center gap-7 lg:flex">
           {t.nav.map((link) => (
-            <a key={link.href} href={link.href} className="eyebrow transition-opacity hover:opacity-55">
+            <a key={link.href} href={link.href} className="site-label hover-line">
               {link.label}
             </a>
           ))}
         </nav>
 
-        <div className="hidden items-center gap-8 lg:flex">
+        <div className="hidden items-center gap-7 ps-8 lg:flex">
           <LanguageSwitch lang={lang} />
-          <Link href="/admin" className="eyebrow transition-opacity hover:opacity-55">
+          <Link href="/admin" className="site-label hover-line">
             {t.clinic}
           </Link>
-          <button type="button" onClick={openBooking} className="eyebrow inline-flex items-center gap-1.5 transition-opacity hover:opacity-55">
-            {t.book}
-            {arrow}
-          </button>
+          <button type="button" onClick={openBooking} className="site-link">{t.book} <Go /></button>
         </div>
 
         <LanguageSwitch lang={lang} className="ms-auto p-2 lg:hidden" />
@@ -118,7 +126,7 @@ export function SiteHeader({ lang }: { lang: Lang }) {
         data-lenis-prevent
         inert={!menuOpen}
         className={cn(
-          "absolute inset-x-0 top-full h-[calc(100dvh-4.4rem)] overflow-y-auto bg-cream px-5 pb-10 pt-6 transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] sm:px-8 lg:hidden",
+          "absolute inset-x-0 top-full h-[calc(100dvh-4.4rem)] overflow-y-auto bg-cream text-ink px-5 pb-10 pt-6 transition-[opacity,transform] duration-700 ease-[cubic-bezier(0.16,1,0.3,1)] sm:px-8 lg:hidden",
           menuOpen ? "translate-y-0 opacity-100" : "pointer-events-none -translate-y-3 opacity-0",
         )}
       >
@@ -128,7 +136,7 @@ export function SiteHeader({ lang }: { lang: Lang }) {
               key={link.href}
               href={link.href}
               onClick={() => setMenuOpen(false)}
-              className="border-b border-ink/20 py-4 text-[2.4rem] leading-none tracking-[-0.045em]"
+              className="site-heading border-b border-ink/15 py-4"
             >
               {link.label}
             </a>
