@@ -254,9 +254,25 @@ try {
     booking_source: "website",
     notes: "smoke test A",
   });
-  check("POST booking (new patient) → 201 pending", createA.res.status === 201 && createA.body?.status === "pending" && createA.body?.patient_created === true, JSON.stringify(createA.body).slice(0, 200));
+  check("POST booking (new patient) → 201 pending", createA.res.status === 201 && createA.body?.status === "pending" && !("patient_id" in createA.body) && !("patient_created" in createA.body), JSON.stringify(createA.body).slice(0, 200));
   const apptA = createA.body;
   if (apptA?.id) created.appointmentIds.push(apptA.id);
+  const tamper = await post("/api/bookings", {
+    patient: { full_name: "اسم منتحل", phone: PHONE_A, norwood_stage: "NW1", allergies: "حساسية مزيفة" },
+    doctor_id: primaryDoctor.id, package_id: dhiPkg.id, selected_zones: ["hairline"], estimated_min_grafts: 600, estimated_max_grafts: 900,
+    appointment_date: testDate, time_slot: "13:30", booking_source: "website",
+  });
+  if (tamper.body?.id) created.appointmentIds.push(tamper.body.id);
+  const fileA = (await call(`/api/patients?q=${encodeURIComponent(PHONE_A)}`)).body?.[0];
+  check("Public booking with a known phone cannot change the medical file", tamper.res.status === 201 && fileA?.full_name === "اختبار آلي أ" && fileA?.allergies === "لا يوجد" && fileA?.norwood_stage === "NW4", JSON.stringify(fileA));
+  const byId = await post("/api/bookings", {
+    patient_id: fileA?.id, doctor_id: primaryDoctor.id, package_id: dhiPkg.id, selected_zones: ["hairline"], estimated_min_grafts: 600, estimated_max_grafts: 900,
+    appointment_date: testDate, time_slot: "16:30",
+  });
+  check("Public booking by patient_id → 422", byId.res.status === 422, byId.res.status);
+  const headers = (await call("/")).res.headers;
+  check("Security headers present", (headers.get("content-security-policy") ?? "").includes("frame-ancestors") && headers.get("x-content-type-options") === "nosniff");
+  check("Health hides the database host", (await call("/api/health")).body?.target === null);
   const track = await post("/api/track", { reference: apptA?.id, phone: PHONE_A });
   check(
     "Track: reference + phone → status without personal data",
@@ -339,7 +355,7 @@ try {
   created.appointmentIds = [];
 
   /* ------------------------------ Consents + printable view ------------------------------ */
-  const patientId = apptA?.patient_id;
+  const patientId = fileA?.id;
   const consent = await post("/api/consents", { patient_id: patientId, appointment_id: null, doc_type: "pre_op_instructions" });
   check("POST /api/consents → 201", consent.res.status === 201 && consent.body?.doc_type === "pre_op_instructions", JSON.stringify(consent.body).slice(0, 200));
   const consentId = consent.body?.id;
@@ -422,7 +438,7 @@ try {
     check("POST /api/packages with id updates", updPkg.res.status === 200 && updPkg.body?.name === "Smoke Package 2" && updPkg.body?.price_usd === 1600);
   }
 
-  const prpAppt = await post("/api/bookings", {
+  const prpAppt = await post("/api/appointments", {
     patient_id: patientId,
     doctor_id: primaryDoctor.id,
     package_id: prpPkg.id,
