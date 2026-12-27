@@ -1292,8 +1292,9 @@ html[data-seen] .hero {
   background: linear-gradient(to top, rgba(22, 21, 30, 0.82), rgba(22, 21, 30, 0) 60%);
 }
 
+/* The bar below covers the foot of the letters; never deeper than the bar itself. */
 .footer-mark {
-  margin-bottom: -4.2%;
+  margin-bottom: max(-4.2%, -1.75rem);
 }
 
 /* On wide screens the page lifts off the footer. */
