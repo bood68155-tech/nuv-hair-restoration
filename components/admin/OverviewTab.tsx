@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ArrowRight, ArrowUpRight, CalendarCheck, CalendarDays, Check, Package, ScanLine, Tally5, Users, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Banknote, CalendarCheck, CalendarDays, Check, Inbox, Package, ScanLine, Tally5, Users, type LucideIcon } from "lucide-react";
 import { STATUS_STYLE } from "@/components/admin/VisitCard";
 import { WeekLoad } from "@/components/admin/WeekLoad";
 import { DoctorPhoto } from "@/components/DoctorPhoto";
@@ -9,12 +9,13 @@ import { Ltr } from "@/components/Ltr";
 import { operationTotals, type ClinicTools } from "@/lib/clinicRecords";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber } from "@/lib/format";
+import { growthCopy } from "@/lib/growthCopy";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import { toolsCopy } from "@/lib/toolsCopy";
 import { workspace } from "@/lib/workspace";
 import type { AppointmentRow, AppointmentStatus, Doctor } from "@/types/clinic";
 
-export type WorkspaceTab = "overview" | "appointments" | "patients" | "operations" | "planner" | "followups" | "supplies" | "doctors" | "documents" | "packages";
+export type WorkspaceTab = "overview" | "appointments" | "patients" | "operations" | "planner" | "followups" | "supplies" | "leads" | "accounts" | "photos" | "doctors" | "documents" | "packages";
 
 /** A number that needs a look. Pressing it opens the page where it is handled. */
 function Stat({ label, value, note, icon: Icon, tone = "plain", onOpen }: { label: string; value: string; note: string; icon: LucideIcon; tone?: "dark" | "alert" | "plain"; onOpen: () => void }) {
@@ -53,6 +54,8 @@ export function OverviewTab({
   tools,
   followCount,
   lowCount,
+  leadCount,
+  lateCount,
   onOpenTab,
   onOpenWeek,
   onOpenPatient,
@@ -70,6 +73,8 @@ export function OverviewTab({
   tools: ClinicTools;
   followCount: number;
   lowCount: number;
+  leadCount: number;
+  lateCount: number;
   onOpenTab: (tab: WorkspaceTab) => void;
   onOpenWeek: () => void;
   onOpenPatient: (patientId: string) => void;
@@ -77,6 +82,7 @@ export function OverviewTab({
 }) {
   const w = workspace[lang];
   const tc = toolsCopy[lang];
+  const g = growthCopy[lang].stats;
   const a = d.admin;
   const [filter, setFilter] = useState("");
   const [hour] = useState(() => new Date().getHours());
@@ -138,11 +144,13 @@ export function OverviewTab({
       </h1>
       {known ? <p className="mt-4 text-sm leading-[1.75] text-muted">{w.summary(todayVisits.length, pending)}</p> : null}
 
-      <div className="mt-8 grid grid-cols-2 gap-3 xl:grid-cols-4">
+      <div className="mt-8 grid grid-cols-2 gap-3 md:grid-cols-3">
         <Stat tone="dark" onOpen={() => onOpenTab("appointments")} label={w.today} value={show(todayVisits.length)} note={w.todayNote} icon={CalendarDays} />
         <Stat tone={pending > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("appointments")} label={w.pending} value={show(pending)} note={pending > 0 ? w.pendingNote : w.allClear} icon={Check} />
+        <Stat tone={leadCount > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("leads")} label={g.leads} value={show(leadCount)} note={leadCount > 0 ? g.leadsNote : w.allClear} icon={Inbox} />
         <Stat tone={followCount > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("followups")} label={tc.stats.follow} value={show(followCount)} note={followCount > 0 ? tc.stats.followNote : w.allClear} icon={CalendarCheck} />
         <Stat tone={lowCount > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("supplies")} label={tc.stats.stock} value={show(lowCount)} note={lowCount > 0 ? tc.stats.stockNote : tc.stats.stockOk} icon={Package} />
+        <Stat tone={lateCount > 0 ? "alert" : "plain"} onOpen={() => onOpenTab("accounts")} label={g.money} value={show(lateCount)} note={lateCount > 0 ? g.moneyNote : w.allClear} icon={Banknote} />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[1.42fr_0.58fr]">

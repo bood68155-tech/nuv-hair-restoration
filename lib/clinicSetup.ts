@@ -14,6 +14,10 @@ const demoId = (group: number, index: number) => `0d00000${group}-0000-4000-8000
 const P = { abdullah: "+966501234781", faisal: "+966551234782", mohammed: "+966531234783", sultan: "+966591234784", khalid: "+966541234785", noura: "+966561234786" };
 const [EMMA, LUCAS, SOPHIE, ANNA] = DEMO_TEAM.map((item) => item.license);
 
+/** Raise this when the tables below change; the change then runs once on the next request. */
+const VERSION = 2;
+const KINDS = "'meta', 'operation', 'plan', 'followup', 'course', 'stock', 'lead', 'account', 'photos'";
+
 let ready: { date: string; run: Promise<void> } | null = null;
 
 export function ensureClinicTools(force = false): Promise<void> {
@@ -27,10 +31,10 @@ export function ensureClinicTools(force = false): Promise<void> {
   return run;
 }
 
-async function lastRefresh(): Promise<string | null> {
+async function lastRefresh(): Promise<{ date: string; version: number } | null> {
   try {
-    const rows = await getSql()`SELECT data->>'date' AS date FROM workspace_records WHERE id = ${META_ID}::uuid`;
-    return (rows[0]?.date as string | undefined) ?? null;
+    const rows = await getSql()`SELECT data->>'date' AS date, COALESCE((data->>'version')::int, 1) AS version FROM workspace_records WHERE id = ${META_ID}::uuid`;
+    return rows[0] ? { date: String(rows[0].date), version: Number(rows[0].version) } : null;
   } catch (error) {
     if ((error as { code?: string }).code === "42P01") return null;
     throw error;
@@ -43,7 +47,7 @@ async function createTable(): Promise<void> {
     await sql`
       CREATE TABLE IF NOT EXISTS workspace_records (
         id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        kind       TEXT NOT NULL CHECK (kind IN ('meta', 'operation', 'plan', 'followup', 'course', 'stock')),
+        kind       TEXT NOT NULL,
         patient_id UUID REFERENCES patients (id) ON DELETE CASCADE,
         doctor_id  UUID REFERENCES doctors (id) ON DELETE SET NULL,
         data       JSONB NOT NULL,
@@ -54,6 +58,32 @@ async function createTable(): Promise<void> {
     // Two first requests can race on CREATE TABLE; the other one has made it.
     if ((error as { code?: string }).code !== "23505") throw error;
   }
+}
+
+/** Allows the newer record kinds and adds the photo table. Safe to run more than once. */
+async function upgradeTables(): Promise<void> {
+  const sql = getSql();
+  await sql.query(`
+    ALTER TABLE workspace_records
+      DROP CONSTRAINT IF EXISTS workspace_records_kind_check,
+      ADD CONSTRAINT workspace_records_kind_check CHECK (kind IN (${KINDS}))`);
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS clinic_photos (
+        id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+        record_id  UUID REFERENCES workspace_records (id) ON DELETE CASCADE,
+        patient_id UUID REFERENCES patients (id) ON DELETE CASCADE,
+        angle      TEXT NOT NULL CHECK (angle IN ('front', 'top', 'left', 'right', 'donor')),
+        point      TEXT NOT NULL DEFAULT 'before' CHECK (point IN ('before', 'day', 'm1', 'm3', 'm6', 'm12')),
+        image      BYTEA NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        CHECK (record_id IS NOT NULL OR patient_id IS NOT NULL)
+      )`;
+  } catch (error) {
+    if ((error as { code?: string }).code !== "23505") throw error;
+  }
+  await sql`CREATE INDEX IF NOT EXISTS idx_clinic_photos_patient ON clinic_photos (patient_id)`;
+  await sql`CREATE INDEX IF NOT EXISTS idx_clinic_photos_record ON clinic_photos (record_id)`;
 }
 
 async function upgradeDemoDoctors(): Promise<void> {
@@ -78,12 +108,13 @@ async function upgradeDemoDoctors(): Promise<void> {
 
 async function setup(today: string, force: boolean): Promise<void> {
   const last = await lastRefresh();
-  if (last === today && !force) return;
+  if (last?.date === today && last.version >= VERSION && !force) return;
   const sql = getSql();
   if (last === null) {
     await createTable();
     await upgradeDemoDoctors();
   }
+  if (!last || last.version < VERSION) await upgradeTables();
 
   await sql`
     INSERT INTO appointments (id, patient_id, doctor_id, package_id, selected_zones, estimated_min_grafts, estimated_max_grafts,
@@ -111,7 +142,7 @@ async function setup(today: string, force: boolean): Promise<void> {
     ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, patient_id = EXCLUDED.patient_id, doctor_id = EXCLUDED.doctor_id, updated_at = NOW()`;
 
   await sql`
-    INSERT INTO workspace_records (id, kind, data) VALUES (${META_ID}::uuid, 'meta', ${JSON.stringify({ date: today })}::jsonb)
+    INSERT INTO workspace_records (id, kind, data) VALUES (${META_ID}::uuid, 'meta', ${JSON.stringify({ date: today, version: VERSION })}::jsonb)
     ON CONFLICT (id) DO UPDATE SET data = EXCLUDED.data, updated_at = NOW()`;
 }
 
@@ -131,16 +162,18 @@ function demoAppointments(today: string) {
 function demoRecords(today: string) {
   const at = (days: number) => addDaysISO(today, days);
   const row = <K extends RecordKind>(id: string, kind: K, phone: string | null, license: string | null, data: RecordData[K]) => ({ id, kind, phone, license, data });
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString();
+  const lead = (index: number, data: RecordData["lead"]) => row(demoId(7, index), "lead", null, null, data);
   const item = (index: number, name_ar: string, name_en: string, category: RecordData["stock"]["category"], quantity: number, reorder_at: number, expires: number | null) =>
     row(demoId(6, index), "stock", null, null, { name_ar, name_en, category, quantity, reorder_at, expires: expires === null ? null : at(expires) });
   return [
     row(demoId(2, 1), "operation", P.abdullah, EMMA, {
       date: today, technique: "DHI Sapphire", target: 1800, stage: "placement", singles: 420, doubles: 760, triples: 310, quads: 40, transected: 46,
-      placed: { hairline: 640, "mid-scalp": 210, crown: 0 }, started_at: null, ended_at: null, notes: "شعرات مفردة في الصفين الأماميين.",
+      placed: { hairline: 640, "mid-scalp": 210, crown: 0 }, started_at: null, ended_at: null, out_since: null, notes: "شعرات مفردة في الصفين الأماميين.",
     }),
     row(demoId(2, 2), "operation", P.mohammed, LUCAS, {
       date: at(-10), technique: "FUE Micro", target: 900, stage: "done", singles: 260, doubles: 430, triples: 190, quads: 30, transected: 21,
-      placed: { hairline: 910, "mid-scalp": 0, crown: 0 }, started_at: null, ended_at: null, notes: "",
+      placed: { hairline: 910, "mid-scalp": 0, crown: 0 }, started_at: null, ended_at: null, out_since: null, notes: "",
     }),
     row(demoId(3, 1), "plan", P.abdullah, EMMA, {
       donor_area: 160, donor_density: 78, safe_percent: 25, used: 0,
@@ -156,6 +189,29 @@ function demoRecords(today: string) {
     row(demoId(5, 1), "course", P.noura, SOPHIE, { title: "PRP Boost", total: 6, used: 2, next_date: today }),
     row(demoId(5, 2), "course", P.khalid, ANNA, { title: "PRP Boost", total: 4, used: 1, next_date: at(12) }),
     row(demoId(5, 3), "course", P.faisal, SOPHIE, { title: "PRP Boost", total: 3, used: 3, next_date: null }),
+    lead(1, { name: "ريان الحربي", phone: "+966501112201", source: "instagram", stage: "new", case_type: "first", norwood: "NW3", value: 6900, received_at: ago(2), contacted_at: null, next_date: null, photos: 5, notes: "أرسل خمس صور ويسأل عن أقرب موعد." }),
+    lead(2, { name: "مازن العتيبي", phone: "+966501112202", source: "website", stage: "new", case_type: "repair", norwood: "NW4", value: 12900, received_at: ago(26), contacted_at: null, next_date: null, photos: 3, notes: "زراعة سابقة في عيادة أخرى ويريد إصلاح الخط." }),
+    lead(3, { name: "سارة الغامدي", phone: "+966501112203", source: "website", stage: "contacted", case_type: "thinning", norwood: null, value: 2700, received_at: ago(50), contacted_at: ago(47), next_date: today, photos: 4, notes: "ترقق عند الفرق. تفضّل طبيبة." }),
+    lead(4, { name: "تركي السبيعي", phone: "+966501112204", source: "ads", stage: "consultation", case_type: "first", norwood: "NW5", value: 12900, received_at: ago(120), contacted_at: ago(119), next_date: at(2), photos: 5, notes: "" }),
+    lead(5, { name: "بندر الشمري", phone: "+966501112205", source: "referral", stage: "quoted", case_type: "first", norwood: "NW4", value: 12900, received_at: ago(200), contacted_at: ago(199), next_date: at(-1), photos: 0, notes: "ينتظر توزيع المبلغ على دفعات." }),
+    lead(6, { name: "ماجد القرني", phone: "+966501112206", source: "whatsapp", stage: "won", case_type: "first", norwood: "NW3", value: 6900, received_at: ago(300), contacted_at: ago(299), next_date: null, photos: 5, notes: "" }),
+    lead(7, { name: "وليد الزيد", phone: "+966501112207", source: "ads", stage: "lost", case_type: "first", norwood: "NW6", value: 12900, received_at: ago(420), contacted_at: ago(380), next_date: null, photos: 0, notes: "اختار عيادة أقرب." }),
+    row(demoId(8, 1), "account", P.abdullah, EMMA, { title: "DHI Sapphire", total: 12900, rows: [
+      { id: "a", kind: "deposit", amount: 2000, due: at(-14), paid_on: at(-14), method: "transfer" },
+      { id: "b", kind: "instalment", amount: 6900, due: today, paid_on: today, method: "card" },
+      { id: "c", kind: "instalment", amount: 4000, due: at(30), paid_on: null, method: null },
+    ] }),
+    row(demoId(8, 2), "account", P.mohammed, LUCAS, { title: "FUE Micro", total: 6900, rows: [
+      { id: "a", kind: "deposit", amount: 1000, due: at(-30), paid_on: at(-30), method: "cash" },
+      { id: "b", kind: "instalment", amount: 3900, due: at(-10), paid_on: at(-10), method: "card" },
+      { id: "c", kind: "instalment", amount: 2000, due: at(-3), paid_on: null, method: null },
+    ] }),
+    row(demoId(8, 3), "account", P.sultan, LUCAS, { title: "FUE Micro", total: 6900, rows: [
+      { id: "a", kind: "deposit", amount: 1000, due: at(1), paid_on: null, method: null },
+    ] }),
+    row(demoId(9, 1), "photos", P.faisal, EMMA, { clinical_ok: true, marketing_ok: true, consent_date: at(-95), sample: { stage: "NW5", points: ["before", "day", "m1", "m3"] }, notes: "" }),
+    row(demoId(9, 2), "photos", P.sultan, LUCAS, { clinical_ok: true, marketing_ok: false, consent_date: at(-180), sample: { stage: "NW4", points: ["before", "day", "m1", "m3", "m6"] }, notes: "" }),
+    row(demoId(9, 3), "photos", P.mohammed, LUCAS, { clinical_ok: false, marketing_ok: false, consent_date: null, sample: { stage: "NW3", points: ["before", "day"] }, notes: "" }),
     item(1, "رؤوس استخراج 0.8 مم", "0.8 mm punches", "tools", 34, 20, null),
     item(2, "رؤوس استخراج 0.9 مم", "0.9 mm punches", "tools", 12, 20, null),
     item(3, "شفرات ياقوتية", "Sapphire blades", "tools", 26, 10, null),

@@ -3,7 +3,7 @@ import type { Lang } from "@/lib/i18n";
 /** Copy for the workspace gate and the doctor tools. */
 const en = {
   groups: { clinic: "Clinic", doctor: "Doctor tools", manage: "Management" },
-  tabs: { operations: "Graft counter", planner: "Graft planner", followups: "Follow-up", supplies: "Sessions & stock" },
+  tabs: { operations: "Graft counter", planner: "Graft planner", followups: "Follow-up", supplies: "Sessions & stock", leads: "Leads", accounts: "Payments", photos: "Photo record" },
   gate: {
     tag: "Clinic and doctor workspace", title: ["Your clinic day,", "at a glance."],
     lead: "Schedule, patient files, live graft counting, donor planning and stock in one place. One click to enter, no password.",
@@ -45,7 +45,7 @@ const en = {
 
 const ar: typeof en = {
   groups: { clinic: "العيادة", doctor: "أدوات الطبيب", manage: "الإدارة" },
-  tabs: { operations: "عدّاد البصيلات", planner: "مخطّط الزراعة", followups: "المتابعة", supplies: "الجلسات والمخزون" },
+  tabs: { operations: "عدّاد البصيلات", planner: "مخطّط الزراعة", followups: "المتابعة", supplies: "الجلسات والمخزون", leads: "الطلبات", accounts: "الدفعات", photos: "سجل الصور" },
   gate: {
     tag: "نظام العيادة والطبيب", title: ["يوم عيادتك", "بنظرة واحدة."],
     lead: "الجدول وملفات المرضى وعدّ البصيلات المباشر وتخطيط المنطقة المانحة والمخزون في مكان واحد. دخول بضغطة، بدون كلمة مرور.",

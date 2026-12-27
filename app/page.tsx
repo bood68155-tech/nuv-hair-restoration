@@ -1,4 +1,5 @@
 import { BookingProvider } from "@/components/BookingProvider";
+import { AssessmentSection } from "@/components/landing/AssessmentSection";
 import { BookingDialog } from "@/components/landing/BookingDialog";
 import { BookingEngine } from "@/components/landing/BookingEngine";
 import { GridLines, Opening } from "@/components/landing/Brand";
@@ -19,6 +20,8 @@ import { SiteHeader } from "@/components/landing/SiteHeader";
 import { StudioSection } from "@/components/landing/StudioSection";
 import { TechniquesSection } from "@/components/landing/TechniquesSection";
 import { TrackRequest } from "@/components/landing/TrackRequest";
+import { TrustSection } from "@/components/landing/TrustSection";
+import { isAdminLocked } from "@/lib/adminAuth";
 import { getNextSlot } from "@/lib/availability";
 import { clinicNow, isClinicOpen, whatsappUrl } from "@/lib/clinic";
 import { getActiveDoctors, getActivePackages } from "@/lib/data";
@@ -54,8 +57,10 @@ export default async function HomePage() {
           <LooksSection lang={lang} />
           <ApproachSection lang={lang} />
           <TeamSection lang={lang} doctors={doctors} />
+          <TrustSection lang={lang} />
           <ResultsSection lang={lang} />
           <StudioSection d={d} lang={lang} />
+          <AssessmentSection lang={lang} keepsPhotos={isAdminLocked()} />
           <JourneySection d={d} lang={lang} today={now.date} />
           <FaqSection lang={lang} />
           <TrackRequest d={d} lang={lang} />

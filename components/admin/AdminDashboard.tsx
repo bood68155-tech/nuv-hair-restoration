@@ -4,10 +4,13 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import Link from "next/link";
 import {
   ArrowLeft,
+  Banknote,
   CalendarCheck,
   CalendarDays,
   CirclePlus,
   FileText,
+  Images,
+  Inbox,
   LayoutDashboard,
   LoaderCircle,
   LogOut,
@@ -24,15 +27,18 @@ import {
 import { DoctorPhoto } from "@/components/DoctorPhoto";
 import { BrandMark } from "@/components/landing/Brand";
 import { LanguageSwitch } from "@/components/landing/SiteHeader";
+import { AccountsTab } from "@/components/admin/AccountsTab";
 import { AppointmentsTab } from "@/components/admin/AppointmentsTab";
 import { DiagnosticsPanel, type SourceFailure } from "@/components/admin/DiagnosticsPanel";
 import { DoctorsTab } from "@/components/admin/DoctorsTab";
 import { DocumentsTab } from "@/components/admin/DocumentsTab";
 import { FollowupsTab } from "@/components/admin/FollowupsTab";
+import { LeadsTab } from "@/components/admin/LeadsTab";
 import { OperationsTab } from "@/components/admin/OperationsTab";
 import { OverviewTab, type WorkspaceTab } from "@/components/admin/OverviewTab";
 import { PackagesTab } from "@/components/admin/PackagesTab";
 import { PatientsTab } from "@/components/admin/PatientsTab";
+import { PhotosTab } from "@/components/admin/PhotosTab";
 import { PlannerTab } from "@/components/admin/PlannerTab";
 import { QuickSearch } from "@/components/admin/QuickSearch";
 import { SuppliesTab } from "@/components/admin/SuppliesTab";
@@ -40,7 +46,7 @@ import { WorkspaceGate } from "@/components/admin/WorkspaceGate";
 import { isLow, nextCheckpoint } from "@/components/admin/toolsUi";
 import { useClinicTools } from "@/components/admin/useClinicTools";
 import { readError, type NoticeState } from "@/components/admin/ui";
-import { EMPTY_TOOLS, type ClinicRecord, type ClinicTools } from "@/lib/clinicRecords";
+import { EMPTY_TOOLS, accountTotals, leadNeedsAction, type ClinicRecord, type ClinicTools } from "@/lib/clinicRecords";
 import type { DatabaseHealth } from "@/lib/dbHealth";
 import { cn } from "@/lib/cn";
 import { doctorName, localizeDoctor } from "@/lib/demoTeam";
@@ -61,11 +67,14 @@ type ToolTab = keyof (typeof toolsCopy)["en"]["tabs"];
 
 const NAV: { key: WorkspaceTab; icon: LucideIcon; group: "clinic" | "doctor" | "manage" }[] = [
   { key: "overview", icon: LayoutDashboard, group: "clinic" },
+  { key: "leads", icon: Inbox, group: "clinic" },
   { key: "appointments", icon: CalendarDays, group: "clinic" },
   { key: "patients", icon: Users, group: "clinic" },
+  { key: "accounts", icon: Banknote, group: "clinic" },
   { key: "operations", icon: Tally5, group: "doctor" },
   { key: "planner", icon: ScanLine, group: "doctor" },
   { key: "followups", icon: CalendarCheck, group: "doctor" },
+  { key: "photos", icon: Images, group: "doctor" },
   { key: "supplies", icon: Package, group: "doctor" },
   { key: "doctors", icon: Stethoscope, group: "manage" },
   { key: "documents", icon: FileText, group: "manage" },
@@ -351,6 +360,8 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
   }, [rawTools, lang]);
   const doctor = doctors.find((item) => item.id === doctorId) ?? null;
   const followCount = tools.followup.filter((item) => ["late", "due"].includes(nextCheckpoint(item.data, today)?.status ?? "")).length;
+  const leadCount = tools.lead.filter((item) => leadNeedsAction(item.data, today)).length;
+  const lateCount = tools.account.filter((item) => accountTotals(item.data, today).late.length > 0).length;
   const lowCount = tools.stock.filter((item) => isLow(item.data)).length;
 
   function newBooking() {
@@ -384,7 +395,7 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
   }
 
   const badge = (key: WorkspaceTab, active: boolean) => {
-    const value = key === "appointments" ? pendingCount : key === "followups" ? followCount : key === "supplies" ? lowCount : 0;
+    const value = key === "appointments" ? pendingCount : key === "followups" ? followCount : key === "supplies" ? lowCount : key === "leads" ? leadCount : key === "accounts" ? lateCount : 0;
     return value > 0 ? (
       <span className={cn("rounded-full px-2 py-0.5 text-[0.6875rem] tabular-nums", active ? "bg-cream/20" : "bg-warning/15 text-warning")}>
         {value}
@@ -596,6 +607,8 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
               tools={tools}
               followCount={followCount}
               lowCount={lowCount}
+              leadCount={leadCount}
+              lateCount={lateCount}
               onOpenTab={(key) => openTab(key)}
               onOpenWeek={() => openTab("appointments", "week")}
               onOpenPatient={openPatient}
@@ -642,6 +655,12 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
             <PlannerTab {...toolProps} />
           ) : tab === "followups" ? (
             <FollowupsTab {...toolProps} />
+          ) : tab === "photos" ? (
+            <PhotosTab {...toolProps} locked={locked} />
+          ) : tab === "leads" ? (
+            <LeadsTab {...toolProps} locked={locked} reload={refresh} />
+          ) : tab === "accounts" ? (
+            <AccountsTab {...toolProps} />
           ) : tab === "supplies" ? (
             <SuppliesTab {...toolProps} />
           ) : tab === "doctors" ? (
