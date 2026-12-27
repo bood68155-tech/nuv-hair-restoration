@@ -18,9 +18,15 @@ interface PackageLookup {
  * - New bookings always start as `pending`; an admin confirms them later.
  * - Returns 409 with alternative slots when the doctor already holds the slot.
  */
-export async function createBooking(request: Request): Promise<NextResponse> {
+/** Public bookings accepted per hour. Stops a script from filling the calendar. */
+const PUBLIC_HOURLY_LIMIT = 40;
+
+export async function createBooking(request: Request, { fromPublic = false } = {}): Promise<NextResponse> {
   try {
     const input = parseWith(appointmentCreateSchema, await readJson(request));
+    if (fromPublic && !input.patient) {
+      throw new ApiException(422, "Validation failed.", { patient: ["Enter your details."] });
+    }
 
     if (input.appointment_date < todayISO()) {
       throw new ApiException(422, "Validation failed.", {
@@ -29,6 +35,14 @@ export async function createBooking(request: Request): Promise<NextResponse> {
     }
 
     const sql = getSql();
+    if (fromPublic) {
+      const recent = await sql`
+        SELECT GREATEST(
+          (SELECT COUNT(*) FROM appointments WHERE created_at > NOW() - INTERVAL '1 hour'),
+          (SELECT COUNT(*) FROM patients WHERE created_at > NOW() - INTERVAL '1 hour')
+        )::int AS count`;
+      if (Number(recent[0].count) >= PUBLIC_HOURLY_LIMIT) throw new ApiException(429, "Too many requests right now. Call the clinic, or try again later.");
+    }
 
     // 1. Resolve the package (by id or slug) and make sure it is active.
     const pkgRows = input.package_id
@@ -54,8 +68,9 @@ export async function createBooking(request: Request): Promise<NextResponse> {
     // 3. Resolve the patient: existing id, existing phone, or a new profile.
     let patientId: string;
     let patientCreated = false;
+    let notes = input.notes ?? null;
 
-    if (input.patient_id) {
+    if (input.patient_id && !fromPublic) {
       const found = await sql`SELECT id FROM patients WHERE id = ${input.patient_id}`;
       if (found.length === 0) {
         throw new ApiException(422, "Patient not found.", { patient_id: ["Patient does not exist."] });
@@ -68,6 +83,12 @@ export async function createBooking(request: Request): Promise<NextResponse> {
       `;
       if (existing.length > 0) {
         patientId = existing[0].id as string;
+        if (fromPublic) {
+          // Knowing a phone number must not be enough to change a medical file.
+          // What the visitor typed goes to the booking, and the clinic decides.
+          const typed = [p.full_name, p.allergies, p.chronic_conditions].filter(Boolean).join(" · ");
+          notes = [notes, `${typed}`].filter(Boolean).join("\n").slice(0, 2000);
+        } else {
         // Refresh the profile with the latest details without erasing clinical notes.
         await sql`
           UPDATE patients SET
@@ -80,6 +101,7 @@ export async function createBooking(request: Request): Promise<NextResponse> {
             chronic_conditions = COALESCE(${p.chronic_conditions ?? null}::text, chronic_conditions)
           WHERE id = ${patientId}
         `;
+        }
       } else {
         const inserted = await sql`
           INSERT INTO patients (full_name, phone, email, age, norwood_stage, donor_density, allergies, chronic_conditions)
@@ -109,7 +131,7 @@ export async function createBooking(request: Request): Promise<NextResponse> {
         VALUES (
           ${patientId}, ${input.doctor_id}, ${pkg.id}, ${JSON.stringify(input.selected_zones)}::jsonb,
           ${minGrafts}, ${maxGrafts},
-          ${input.appointment_date}::date, ${input.time_slot}, 'pending', ${input.booking_source}, ${input.notes ?? null}
+          ${input.appointment_date}::date, ${input.time_slot}, 'pending', ${input.booking_source}, ${notes}
         )
         ON CONFLICT (doctor_id, appointment_date, time_slot) WHERE status IN ('pending', 'confirmed') DO NOTHING
         RETURNING *
@@ -135,6 +157,13 @@ export async function createBooking(request: Request): Promise<NextResponse> {
     }
 
     const created = rows[0];
+    if (fromPublic) {
+      // Nothing here tells a visitor whether the phone number is already on file.
+      return ok({
+        id: created.id, status: created.status, appointment_date: toISODate(created.appointment_date), time_slot: created.time_slot,
+        estimated_min_grafts: created.estimated_min_grafts, estimated_max_grafts: created.estimated_max_grafts,
+      }, 201);
+    }
     return ok(
       {
         ...created,

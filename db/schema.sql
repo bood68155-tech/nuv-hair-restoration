@@ -110,15 +110,35 @@ CREATE INDEX IF NOT EXISTS idx_consents_patient ON consent_documents (patient_id
 CREATE INDEX IF NOT EXISTS idx_consents_appointment ON consent_documents (appointment_id);
 
 -- ----------------------------------------------------------------------------
--- 6. workspace_records: graft counter, donor plans, follow-up, courses, stock
+-- 6. workspace_records: graft counter, donor plans, follow-up, courses, stock,
+--    leads, payment accounts, photo consent
 --    The app also creates this table on first use (lib/clinicSetup.ts).
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS workspace_records (
   id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  kind       TEXT NOT NULL CHECK (kind IN ('meta', 'operation', 'plan', 'followup', 'course', 'stock')),
+  kind       TEXT NOT NULL 
+             CONSTRAINT workspace_records_kind_check
+             CHECK (kind IN ('meta', 'operation', 'plan', 'followup', 'course', 'stock', 'lead', 'account', 'photos')),
   patient_id UUID REFERENCES patients (id) ON DELETE CASCADE,
   doctor_id  UUID REFERENCES doctors (id) ON DELETE SET NULL,
   data       JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- ----------------------------------------------------------------------------
+-- 7. clinic_photos: photos sent for a first opinion and the patient timeline.
+--    Filled only when ADMIN_PASSWORD is set. Also created on first use.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS clinic_photos (
+  id         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  record_id  UUID REFERENCES workspace_records (id) ON DELETE CASCADE,
+  patient_id UUID REFERENCES patients (id) ON DELETE CASCADE,
+  angle      TEXT NOT NULL CHECK (angle IN ('front', 'top', 'left', 'right', 'donor')),
+  point      TEXT NOT NULL DEFAULT 'before' CHECK (point IN ('before', 'day', 'm1', 'm3', 'm6', 'm12')),
+  image      BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (record_id IS NOT NULL OR patient_id IS NOT NULL)
+);
+CREATE INDEX IF NOT EXISTS idx_clinic_photos_patient ON clinic_photos (patient_id);
+CREATE INDEX IF NOT EXISTS idx_clinic_photos_record ON clinic_photos (record_id);

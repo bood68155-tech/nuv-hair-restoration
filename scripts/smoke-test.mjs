@@ -112,6 +112,32 @@ try {
   await call("/api/workspace", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item?.id, delta: -1 }) });
   const badOp = await call("/api/workspace", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: tools.body?.operation?.[0]?.id, data: { singles: -5 } }) });
   check("PATCH /api/workspace rejects a negative count → 422", badOp.res.status === 422, badOp.res.status);
+  check("GET /api/workspace → leads, payments and photo records", ["lead", "account", "photos"].every((kind) => tools.body?.[kind]?.length > 0));
+
+  /* ------------------------- Photo assessment + leads ----------------------- */
+  const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  const pixel = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==";
+  const request = { name: "اختبار التقييم", phone: "+966500009999", case_type: "repair", norwood: "NW4", consent: true, angles: ["front", "top"], photos: [{ angle: "front", image: pixel }] };
+  const noConsent = await call("/api/assessments", json("POST", { ...request, consent: false }));
+  check("POST /api/assessments without consent → 422", noConsent.res.status === 422, noConsent.res.status);
+  const notJpeg = await call("/api/assessments", json("POST", { ...request, photos: [{ angle: "front", image: "PHNjcmlwdD4=" }] }));
+  check("POST /api/assessments with a non-JPEG → 422", notJpeg.res.status === 422, notJpeg.res.status);
+  const sent = await call("/api/assessments", json("POST", request));
+  check("POST /api/assessments → 201, the open demo keeps no photo", sent.res.status === 201 && sent.body?.photos_saved === 0, `${sent.res.status} ${JSON.stringify(sent.body)}`);
+  const newLead = (await call("/api/workspace")).body?.lead?.find((row) => row.data.name === request.name);
+  check("The request is a new lead with two angles", newLead?.data.stage === "new" && newLead?.data.source === "website" && newLead?.data.photos === 2, JSON.stringify(newLead?.data));
+  if (newLead) {
+    const badStage = await call("/api/workspace", json("PATCH", { id: newLead.id, data: { stage: "maybe" } }));
+    check("PATCH lead with an unknown stage → 422", badStage.res.status === 422, badStage.res.status);
+    const removed = await call(`/api/workspace?id=${newLead.id}`, { method: "DELETE" });
+    check("DELETE lead → 200", removed.res.status === 200, removed.res.status);
+  }
+  const patientForPhoto = openPatients.body?.[0]?.id;
+  const photo = await call("/api/photos", json("POST", { patient_id: patientForPhoto, angle: "front", point: "before", image: pixel }));
+  check("POST /api/photos without a password → 403", photo.res.status === 403, photo.res.status);
+  const record = await call(`/admin/graft-record/${tools.body?.operation?.[0]?.id}`);
+  check("GET /admin/graft-record/:id → 200", record.res.status === 200, record.res.status);
+
   const team = await call("/api/doctors");
   check("Demo doctors have portraits", Array.isArray(team.body) && team.body.filter((doc) => doc.avatar_url).length >= 4);
   const openInactive = await call("/api/packages?includeInactive=true");
@@ -228,9 +254,25 @@ try {
     booking_source: "website",
     notes: "smoke test A",
   });
-  check("POST booking (new patient) → 201 pending", createA.res.status === 201 && createA.body?.status === "pending" && createA.body?.patient_created === true, JSON.stringify(createA.body).slice(0, 200));
+  check("POST booking (new patient) → 201 pending", createA.res.status === 201 && createA.body?.status === "pending" && !("patient_id" in createA.body) && !("patient_created" in createA.body), JSON.stringify(createA.body).slice(0, 200));
   const apptA = createA.body;
   if (apptA?.id) created.appointmentIds.push(apptA.id);
+  const tamper = await post("/api/bookings", {
+    patient: { full_name: "اسم منتحل", phone: PHONE_A, norwood_stage: "NW1", allergies: "حساسية مزيفة" },
+    doctor_id: primaryDoctor.id, package_id: dhiPkg.id, selected_zones: ["hairline"], estimated_min_grafts: 600, estimated_max_grafts: 900,
+    appointment_date: testDate, time_slot: "13:30", booking_source: "website",
+  });
+  if (tamper.body?.id) created.appointmentIds.push(tamper.body.id);
+  const fileA = (await call(`/api/patients?q=${encodeURIComponent(PHONE_A)}`)).body?.[0];
+  check("Public booking with a known phone cannot change the medical file", tamper.res.status === 201 && fileA?.full_name === "اختبار آلي أ" && fileA?.allergies === "لا يوجد" && fileA?.norwood_stage === "NW4", JSON.stringify(fileA));
+  const byId = await post("/api/bookings", {
+    patient_id: fileA?.id, doctor_id: primaryDoctor.id, package_id: dhiPkg.id, selected_zones: ["hairline"], estimated_min_grafts: 600, estimated_max_grafts: 900,
+    appointment_date: testDate, time_slot: "16:30",
+  });
+  check("Public booking by patient_id → 422", byId.res.status === 422, byId.res.status);
+  const headers = (await call("/")).res.headers;
+  check("Security headers present", (headers.get("content-security-policy") ?? "").includes("frame-ancestors") && headers.get("x-content-type-options") === "nosniff");
+  check("Health hides the database host", (await call("/api/health")).body?.target === null);
   const track = await post("/api/track", { reference: apptA?.id, phone: PHONE_A });
   check(
     "Track: reference + phone → status without personal data",
@@ -313,7 +355,7 @@ try {
   created.appointmentIds = [];
 
   /* ------------------------------ Consents + printable view ------------------------------ */
-  const patientId = apptA?.patient_id;
+  const patientId = fileA?.id;
   const consent = await post("/api/consents", { patient_id: patientId, appointment_id: null, doc_type: "pre_op_instructions" });
   check("POST /api/consents → 201", consent.res.status === 201 && consent.body?.doc_type === "pre_op_instructions", JSON.stringify(consent.body).slice(0, 200));
   const consentId = consent.body?.id;
@@ -396,7 +438,7 @@ try {
     check("POST /api/packages with id updates", updPkg.res.status === 200 && updPkg.body?.name === "Smoke Package 2" && updPkg.body?.price_usd === 1600);
   }
 
-  const prpAppt = await post("/api/bookings", {
+  const prpAppt = await post("/api/appointments", {
     patient_id: patientId,
     doctor_id: primaryDoctor.id,
     package_id: prpPkg.id,

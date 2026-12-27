@@ -1,12 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Minus, Plus, Timer, Trash2 } from "lucide-react";
+import { FileText, Minus, Plus, Timer, Trash2 } from "lucide-react";
 import { NumberField, PatientSelect, ToolHeader, cardCls, type ToolProps } from "@/components/admin/toolsUi";
 import { Ltr } from "@/components/Ltr";
 import { OPERATION_STAGES, operationTotals, type RecordData } from "@/lib/clinicRecords";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber } from "@/lib/format";
+import { growthCopy } from "@/lib/growthCopy";
 import { toolsCopy } from "@/lib/toolsCopy";
 import { SELECTABLE_ZONES, TECHNIQUES, type SelectableZone, type Technique } from "@/types/clinic";
 
@@ -23,6 +24,29 @@ function Elapsed({ start, end }: { start: string; end: string | null }) {
   const seconds = Math.max(0, Math.floor(((end ? Date.parse(end) : now) - Date.parse(start)) / 1000));
   const two = (value: number) => String(value).padStart(2, "0");
   return <Ltr className="tabular-nums">{`${two(Math.floor(seconds / 3600))}:${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`}</Ltr>;
+}
+
+/** How long the oldest waiting graft has been out, against the 8-hour mark. */
+function OutsideTime({ since, waiting, t, onStart }: { since: string | null; waiting: number; t: (typeof growthCopy)["en"]["op"]; onStart: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  const hours = since && waiting > 0 ? (now - Date.parse(since)) / 3_600_000 : 0;
+  const near = hours >= 6;
+  return (
+    <section className={cn(cardCls, "p-5 sm:p-6", near && "border-danger/50 bg-danger/5")}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="text-base font-medium">{t.outside}</h3>
+        {waiting === 0 ? <p className="text-sm text-muted">{t.outsideNone}</p> : since ? <p className={cn("text-xl", near && "text-danger")}><Elapsed key={since} start={since} end={null} /></p> : (
+          <button type="button" className="btn btn-outline btn-sm" onClick={onStart}><Timer size={14} />{t.outsideStart}</button>
+        )}
+      </div>
+      <div aria-hidden dir="auto" className="mt-4 h-2 overflow-hidden rounded-full bg-sand-deep/60"><div className={cn("h-full rounded-full", near ? "bg-danger" : "bg-sage")} style={{ width: `${Math.min(100, (hours / 8) * 100)}%` }} /></div>
+      <p role={near ? "alert" : undefined} className={cn("mt-3 text-xs leading-relaxed", near ? "text-danger" : "text-muted")}>{near ? t.outsideWarn : t.outsideNote}</p>
+    </section>
+  );
 }
 
 function Bar({ label, value, target, of }: { label: string; value: number; target: number; of: string }) {
@@ -76,13 +100,18 @@ export function OperationsTab({ lang, today, doctor, patients, tools, api }: Too
   const active = sessions.find((item) => item.id === activeId) ?? sessions[0] ?? null;
 
   function change(patch: Partial<Operation>) {
-    if (active) api.update(active, patch, true);
+    if (!active) return;
+    // The clock starts with the first graft that waits and stops when none is left.
+    const waiting = operationTotals({ ...active.data, ...patch }).waiting;
+    const since = active.data.out_since ?? null;
+    const out_since = waiting === 0 ? null : (patch.out_since ?? since ?? (operationTotals(active.data).waiting === 0 ? new Date().toISOString() : null));
+    api.update(active, { ...patch, out_since }, true);
   }
 
   async function create() {
     const id = await api.create("operation", {
       date: today, technique, target: Math.max(1, target), stage: "prep", singles: 0, doubles: 0, triples: 0, quads: 0, transected: 0,
-      placed: { hairline: 0, "mid-scalp": 0, crown: 0 }, started_at: null, ended_at: null, notes: "",
+      placed: { hairline: 0, "mid-scalp": 0, crown: 0 }, started_at: null, ended_at: null, out_since: null, notes: "",
     }, patientId, doctor?.id ?? null);
     if (!id) return;
     setActiveId(id);
@@ -136,7 +165,8 @@ export function OperationsTab({ lang, today, doctor, patients, tools, api }: Too
                   <h2 className="text-[1.7rem] leading-none tracking-[-0.045em]"><bdi>{active.patient_name}</bdi></h2>
                   <p className="mt-2 text-sm text-muted"><Ltr>{data.technique}</Ltr>{active.doctor_name ? <> · <bdi>{active.doctor_name}</bdi></> : null}</p>
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3">
+                  <a href={`/admin/graft-record/${active.id}`} className="btn btn-outline btn-sm"><FileText size={14} />{growthCopy[lang].op.report}</a>
                   <div className="text-end">
                     <p className="text-xs text-muted">{t.timer}</p>
                     <p className="mt-1 text-xl tracking-[-0.02em]">{data.started_at ? <Elapsed start={data.started_at} end={data.ended_at} /> : <Ltr>00:00:00</Ltr>}</p>
@@ -171,6 +201,8 @@ export function OperationsTab({ lang, today, doctor, patients, tools, api }: Too
                 </div>
               ))}
             </dl>
+
+            <OutsideTime since={data.out_since ?? null} waiting={totals.waiting} t={growthCopy[lang].op} onStart={() => change({ out_since: new Date().toISOString() })} />
 
             <section className={cn(cardCls, "p-5 sm:p-6")}>
               <h3 className="text-base font-medium">{t.extracted}</h3>

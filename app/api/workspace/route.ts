@@ -32,7 +32,7 @@ export async function GET() {
       LIMIT 1000
     `) as unknown as ClinicRecord[];
     const tools: ClinicTools = structuredClone(EMPTY_TOOLS);
-    for (const row of rows) (tools[row.kind] as ClinicRecord[]).push(row);
+    for (const row of rows) (tools[row.kind] as ClinicRecord[] | undefined)?.push(row);
     return ok(tools);
   } catch (error) {
     return handleRouteError(error);
@@ -48,7 +48,7 @@ export async function POST(request: Request) {
       return ok({ reset: true });
     }
     const input = parseWith(createSchema, body);
-    if (input.kind !== "stock" && !input.patient_id) throw new ApiException(422, "Choose a patient.", { patient_id: ["Required."] });
+    if (input.kind !== "stock" && input.kind !== "lead" && !input.patient_id) throw new ApiException(422, "Choose a patient.", { patient_id: ["Required."] });
     const data = parseWith(recordSchemas[input.kind] as z.ZodType, input.data);
     await ensureClinicTools();
     const rows = await getSql()`

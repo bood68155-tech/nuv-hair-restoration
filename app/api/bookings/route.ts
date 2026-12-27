@@ -7,5 +7,5 @@ export const dynamic = "force-dynamic";
  * Bookings always start as `pending`; the clinic confirms them in the dashboard.
  */
 export async function POST(request: Request) {
-  return createBooking(request);
+  return createBooking(request, { fromPublic: true });
 }

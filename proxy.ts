@@ -24,5 +24,6 @@ export const config = {
     "/api/consents/:path*",
     "/api/export/:path*",
     "/api/workspace/:path*",
+    "/api/photos/:path*",
   ],
 };

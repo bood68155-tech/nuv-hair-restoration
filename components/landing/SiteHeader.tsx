@@ -91,7 +91,7 @@ export function SiteHeader({ lang }: { lang: Lang }) {
           <BrandMark light={!solid && !menuOpen} />
         </a>
 
-        <nav aria-label={t.footerPages} className="ms-auto hidden items-center gap-7 lg:flex">
+        <nav aria-label={t.footerPages} className="ms-auto hidden items-center gap-4 whitespace-nowrap lg:flex xl:gap-7">
           {t.nav.map((link) => (
             <a key={link.href} href={link.href} className="site-label hover-line">
               {link.label}
@@ -99,7 +99,7 @@ export function SiteHeader({ lang }: { lang: Lang }) {
           ))}
         </nav>
 
-        <div className="hidden items-center gap-7 ps-8 lg:flex">
+        <div className="hidden items-center gap-4 whitespace-nowrap ps-2 lg:flex xl:gap-7 xl:ps-8">
           <LanguageSwitch lang={lang} />
           <Link href="/admin" className="site-label hover-line">
             {t.clinic}
