@@ -213,13 +213,13 @@ async function loadAllSources(): Promise<LoadResult> {
   return { data, tools: toolsResult.status === "fulfilled" ? toolsResult.value : EMPTY_TOOLS, failures, health };
 }
 
-export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang: Lang; today: string; locked: boolean }) {
+export function AdminDashboard({ d, lang, today, locked, startTab = "overview" }: { d: Dictionary; lang: Lang; today: string; locked: boolean; startTab?: WorkspaceTab }) {
   const a = d.admin;
   const w = workspace[lang];
   const tc = toolsCopy[lang];
   const doctorId = useSyncExternalStore<string | null | undefined>(subscribeDoctor, readDoctor, () => undefined);
 
-  const [tab, setTab] = useState<WorkspaceTab>("overview");
+  const [tab, setTab] = useState<WorkspaceTab>(startTab);
   const [data, setData] = useState<AdminData>(EMPTY_DATA);
   const [health, setHealth] = useState<DatabaseHealth | null>(null);
   const [failures, setFailures] = useState<Record<string, SourceFailure>>({});
@@ -308,10 +308,15 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
     };
   }, [setTools]);
 
-  async function resetDemo() {
-    if (!window.confirm(tc.resetAsk)) return;
+  async function resetDemo(leave = false) {
+    if (!window.confirm(leave ? tc.endAsk : tc.resetAsk)) return;
     await flush();
     const res = await fetch("/api/workspace", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ reset: true }) }).catch(() => null);
+    if (res?.ok && leave) {
+      writeDoctor(null);
+      window.location.assign("/");
+      return;
+    }
     setDiagNotice(res?.ok ? null : { tone: "error", text: tc.error });
     await loadAll();
   }
@@ -565,8 +570,11 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
 
           {locked ? null : (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-2 text-xs text-muted">
-              <p>{tc.demoNote}</p>
-              <button type="button" onClick={() => void resetDemo()} className="link-line text-ink">{tc.reset}</button>
+              <p className="max-w-3xl leading-relaxed">{tc.demoNote}</p>
+              <div className="flex gap-5">
+                <button type="button" onClick={() => void resetDemo()} className="link-line min-h-8 text-ink">{tc.reset}</button>
+                <button type="button" onClick={() => void resetDemo(true)} className="link-line min-h-8 text-ink">{tc.end}</button>
+              </div>
             </div>
           )}
 
@@ -613,6 +621,7 @@ export function AdminDashboard({ d, lang, today, locked }: { d: Dictionary; lang
               onOpenWeek={() => openTab("appointments", "week")}
               onOpenPatient={openPatient}
               reload={loadAll}
+              demo={!locked}
             />
           ) : tab === "appointments" ? (
             <AppointmentsTab

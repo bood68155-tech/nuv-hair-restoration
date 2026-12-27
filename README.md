@@ -243,3 +243,12 @@ Native date inputs paint their own localized placeholder, which mirrors into
 unreadable text on an Arabic browser. `components/DateInput.tsx` keeps the
 native picker, hides that placeholder while the field is empty, and shows a
 neutral `dd / mm / yyyy` hint instead.
+
+## Open demo: every visitor gets a copy
+
+While `ADMIN_PASSWORD` is not set, nobody can change the original data. Visitors read it in
+read-only transactions, and their first change (or entering `/admin`) copies the clinic into a
+Postgres schema of their own, `demo_<id>`, kept in a session cookie. "End demo" drops the copy;
+idle copies go after two hours and at most 40 exist at once. See `lib/sandbox.ts`.
+
+Set `ADMIN_PASSWORD` to run a real clinic: the sandbox switches off and changes are kept.

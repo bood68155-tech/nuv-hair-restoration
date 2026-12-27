@@ -17,8 +17,8 @@ export async function generateMetadata(): Promise<Metadata> {
   };
 }
 
-export default async function AdminPage() {
+export default async function AdminPage({ searchParams }: { searchParams: Promise<{ tab?: string }> }) {
   const lang = await getLang();
   const d = getDictionary(lang);
-  return <AdminDashboard d={d} lang={lang} today={clinicNow().date} locked={isAdminLocked()} />;
+  return <AdminDashboard d={d} lang={lang} today={clinicNow().date} locked={isAdminLocked()} startTab={(await searchParams).tab === "leads" ? "leads" : "overview"} />;
 }

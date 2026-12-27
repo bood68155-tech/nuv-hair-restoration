@@ -3,6 +3,7 @@ import { ApiException, handleRouteError, ok, parseWith, readJson } from "@/lib/a
 import { EMPTY_TOOLS, RECORD_KINDS, recordSchemas, type ClinicRecord, type ClinicTools, type RecordKind } from "@/lib/clinicRecords";
 import { ensureClinicTools } from "@/lib/clinicSetup";
 import { getSql } from "@/lib/db";
+import { closeSandbox, enterSandbox, isDemo } from "@/lib/sandbox";
 import { idQuerySchema, uuidSchema } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ const updateSchema = z.union([
 export async function GET() {
   try {
     await ensureClinicTools();
+    if (isDemo()) await enterSandbox();
     const rows = (await getSql()`
       SELECT r.id, r.kind, r.patient_id, r.doctor_id, r.data, p.full_name AS patient_name, p.phone AS patient_phone, d.full_name AS doctor_name
       FROM workspace_records r
@@ -39,12 +41,13 @@ export async function GET() {
   }
 }
 
-/** POST /api/workspace — add a record, or { "reset": true } to refresh the demo rows. */
+/** POST /api/workspace — add a record, or { "reset": true } to go back to the original demo data. */
 export async function POST(request: Request) {
   try {
     const body = await readJson(request);
     if ((body as { reset?: unknown } | null)?.reset === true) {
-      await ensureClinicTools(true);
+      if (isDemo()) await closeSandbox();
+      else await ensureClinicTools(true);
       return ok({ reset: true });
     }
     const input = parseWith(createSchema, body);

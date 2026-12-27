@@ -3,7 +3,8 @@
 import { useBooking } from "@/components/BookingProvider";
 import { NorwoodGlyph } from "@/components/landing/GraftMap";
 import { Reveal } from "@/components/landing/Motion";
-import { Go, RiseText, WRAP } from "@/components/landing/Pieces";
+import { Go, RiseText } from "@/components/landing/Pieces";
+import { WRAP } from "@/lib/wrap";
 import { Ltr } from "@/components/Ltr";
 import { defaultZonesForStage, estimateGrafts } from "@/lib/estimate";
 import { formatNumber } from "@/lib/format";

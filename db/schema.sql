@@ -142,3 +142,12 @@ CREATE TABLE IF NOT EXISTS clinic_photos (
 );
 CREATE INDEX IF NOT EXISTS idx_clinic_photos_patient ON clinic_photos (patient_id);
 CREATE INDEX IF NOT EXISTS idx_clinic_photos_record ON clinic_photos (record_id);
+
+-- ----------------------------------------------------------------------------
+-- 8. demo_sandboxes: one row per visitor copy while the demo has no password.
+--    Each copy is a schema named demo_<id>. See lib/sandbox.ts.
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS demo_sandboxes (
+  id      TEXT PRIMARY KEY,
+  seen_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);

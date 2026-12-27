@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { Reveal } from "@/components/landing/Motion";
-import { Go, RiseText, WRAP } from "@/components/landing/Pieces";
+import { Go, RiseText } from "@/components/landing/Pieces";
+import { WRAP } from "@/lib/wrap";
 import { cn } from "@/lib/cn";
 import type { Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
@@ -55,10 +57,10 @@ export function TrustSection({ lang }: { lang: Lang }) {
               {t.askLead}{" "}
               <a href="https://ishrs.org/2025-practice-census-results/" target="_blank" rel="noreferrer" className="underline underline-offset-4">{t.source}</a>
             </p>
-            <a href="#assessment" className="site-link mt-8">{t.cta} <Go down /></a>
+            <Link href="/assessment" className="site-link mt-8">{t.cta} <Go /></Link>
           </div>
-          <ul className="border-t border-cream/20 lg:col-span-7 lg:col-start-6">
-            {t.questions.map((question) => <li key={question} className="site-title border-b border-cream/20 py-5">{question}</li>)}
+          <ul className="grid border-t border-cream/20 sm:grid-cols-2 sm:gap-x-5 lg:col-span-7 lg:col-start-6">
+            {t.questions.map((question) => <li key={question} className="site-body border-b border-cream/20 py-5">{question}</li>)}
           </ul>
         </div>
       </div>

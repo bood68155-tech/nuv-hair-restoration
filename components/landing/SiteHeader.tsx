@@ -40,10 +40,14 @@ export function LanguageSwitch({ lang, className }: { lang: Lang; className?: st
   );
 }
 
-export function SiteHeader({ lang }: { lang: Lang }) {
+/** Section links work from the inner pages too. */
+export const fromPage = (href: string, inner: boolean) => (inner && href.startsWith("#") ? `/${href}` : href);
+
+export function SiteHeader({ lang, inner = false }: { lang: Lang; inner?: boolean }) {
   const t = landing[lang];
   const { openBooking } = useBooking();
-  const [solid, setSolid] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const solid = scrolled || inner;
   const [away, setAway] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -53,7 +57,7 @@ export function SiteHeader({ lang }: { lang: Lang }) {
     const update = () => {
       const now = window.scrollY;
       const past = now > window.innerHeight * 0.8;
-      setSolid(past);
+      setScrolled(past);
       if (Math.abs(now - last) > 6) {
         setAway(past && now > last);
         last = now;
@@ -87,13 +91,13 @@ export function SiteHeader({ lang }: { lang: Lang }) {
       )}
     >
       <div className="mx-auto flex h-[4.4rem] w-full max-w-[1760px] items-center justify-between gap-6 px-5 sm:px-8 lg:px-[2.9vw]">
-        <a href="#top" aria-label={t.homeLabel}>
+        <a href={inner ? "/" : "#top"} aria-label={t.homeLabel}>
           <BrandMark light={!solid && !menuOpen} />
         </a>
 
         <nav aria-label={t.footerPages} className="ms-auto hidden items-center gap-4 whitespace-nowrap lg:flex xl:gap-7">
           {t.nav.map((link) => (
-            <a key={link.href} href={link.href} className="site-label hover-line">
+            <a key={link.href} href={fromPage(link.href, inner)} className="site-label hover-line">
               {link.label}
             </a>
           ))}
@@ -134,7 +138,7 @@ export function SiteHeader({ lang }: { lang: Lang }) {
           {t.nav.map((link) => (
             <a
               key={link.href}
-              href={link.href}
+              href={fromPage(link.href, inner)}
               onClick={() => setMenuOpen(false)}
               className="site-heading border-b border-ink/15 py-4"
             >
