@@ -15,7 +15,8 @@ header, footer and booking form mounted, so a choice made on one page carries to
 | Page | What it holds |
 | --- | --- |
 | `/` | Hero, intro, 3D hair types, index of the pages |
-| `/hair-types`, `/hair-types/[type]` | Eight hair types on a 3D head, and a page for each |
+| `/hair-types` | One head loses its hair strand by strand on scroll, then the visitor plants it back; cards for all types below |
+| `/hair-types/[type]` | A page for each type |
 | `/techniques`, `/results`, `/calculator`, `/about`, `/faq` | One subject each |
 | `/assessment`, `/care` | Photo assessment, aftercare and request tracking |
 

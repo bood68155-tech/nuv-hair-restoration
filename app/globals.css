@@ -1331,3 +1331,53 @@ html[data-seen] .hero {
 .hover-line[aria-current="page"]::after {
   transform: scaleX(1);
 }
+
+/* Hair journey: names in large type, hair drifting over them, planting at the end. */
+.journey-canvas {
+  mask-image: linear-gradient(#000 66%, transparent 90%);
+}
+
+.journey-play {
+  cursor: crosshair;
+  /* Sideways strokes plant; moving up or down still scrolls the page. */
+  touch-action: pan-y;
+}
+
+@media (max-width: 1023px) {
+  .journey-canvas { mask-image: linear-gradient(#000 42%, transparent 62%); }
+}
+
+.site .journey-name {
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  font-size: clamp(1.9rem, 5.6vw, 6.2rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+}
+
+[dir="rtl"] .site .journey-name {
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.journey-name > span {
+  display: block;
+  transform: translateY(105%);
+  transition: transform 0.8s var(--ease-out-expo);
+}
+
+.journey-words > :not(.journey-name) {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.journey-words[data-on="true"] > :not(.journey-name) {
+  opacity: 1;
+  transition: opacity 0.6s ease 0.15s;
+}
+
+.journey-words[data-on="true"] .journey-name > span {
+  transform: none;
+}

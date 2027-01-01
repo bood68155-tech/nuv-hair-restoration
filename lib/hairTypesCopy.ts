@@ -49,12 +49,13 @@ interface Copy {
   next: string;
   compare: string;
   field: string;
+  journey: { label: string; skip: string; scroll: string; jump: string; gameTitle: string; gameLead: string; grafts: string; again: string; turn: string; done: string; gameNote: string };
   types: Record<HairType, TypeCopy>;
 }
 
 const ar: Copy = {
   title: "أي واحد يشبه شعرك؟",
-  lead: "ثمانية أنواع على رأس ثلاثي الأبعاد. اختر الأقرب إليك، وأدر الرأس لتراه من كل جهة، ثم افتح صفحته لتعرف خياراتك.",
+  lead: "ثمانية أنواع على رأس ثلاثي الأبعاد. مرّر لترى كيف يتغيّر الشعر من نوع إلى آخر، ثم افتح صفحة الأقرب إليك.",
   teaserTitle: "اعرف نوع شعرك أولاً.",
   teaserLead: "من الشعر الكامل إلى الرأس الأقرع. اختر النوع وسترى الشعر يتغيّر أمامك.",
   teaserCta: "كل الأنواع بالتفصيل",
@@ -82,6 +83,12 @@ const ar: Copy = {
   next: "النوع التالي",
   compare: "الأنواع جنباً إلى جنب",
   field: "نوع الشعر",
+  journey: {
+    label: "رحلة الشعر", skip: "تخطَّ الرحلة", scroll: "مرّر إلى الأسفل", jump: "انتقل إلى مرحلة",
+    gameTitle: "والآن ازرعه أنت", gameLead: "مرّر الماوس أو إصبعك على أعلى الرأس.",
+    grafts: "بصيلة تقديرية", again: "ابدأ من جديد", turn: "أدر الرأس", done: "تغطية جميلة. احسب خطتك الحقيقية",
+    gameNote: "لعبة توضيحية. العدد الحقيقي يحدده الطبيب بعد الفحص.",
+  },
   types: {
     full: {
       name: "شعر كامل",
@@ -152,7 +159,7 @@ const ar: Copy = {
 
 const en: Copy = {
   title: "Which one looks like your hair?",
-  lead: "Eight types on a 3D head. Pick the closest one, turn the head to see every side, then open its page to read your options.",
+  lead: "Eight types on a 3D head. Scroll to watch the hair change from one to the next, then open the page of the closest one.",
   teaserTitle: "Know your hair type first.",
   teaserLead: "From a full head of hair to a bare one. Pick a type and watch the hair change.",
   teaserCta: "All types in detail",
@@ -180,6 +187,12 @@ const en: Copy = {
   next: "Next type",
   compare: "The types side by side",
   field: "Hair type",
+  journey: {
+    label: "The hair journey", skip: "Skip the journey", scroll: "Scroll down", jump: "Go to a stage",
+    gameTitle: "Now you plant it", gameLead: "Move the mouse or your finger over the top of the head.",
+    grafts: "estimated grafts", again: "Start again", turn: "Turn the head", done: "Nice coverage. Calculate your real plan",
+    gameNote: "Just an illustration. The doctor sets the real number.",
+  },
   types: {
     full: {
       name: "Full hair",
