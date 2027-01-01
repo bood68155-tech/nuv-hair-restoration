@@ -51,6 +51,7 @@ export const STRAND_FRAGMENT = /* glsl */ `
   uniform vec3 uRoot;
   uniform vec3 uTip;
   uniform vec3 uGraft;
+  uniform vec3 uGlow;
   varying float vAlong;
   varying float vTone;
   varying float vGraft;
@@ -72,7 +73,7 @@ export const STRAND_FRAGMENT = /* glsl */ `
     float wrap = sqrt(max(0.0, 1.0 - pow(dot(vTangent, key), 2.0)));
     vec3 color = base * (0.5 + 0.9 * facing * wrap) * mix(0.42, 1.0, smoothstep(0.0, 0.55, vAlong));
     color += (base * 1.1 + 0.018) * shine(key, 48.0) * 0.8 * facing;
-    color += base * shine(rim, 16.0) * 0.35;
+    color += (base + uGlow * (0.25 + 0.5 * vTone)) * shine(rim, 16.0) * 0.35;
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -87,7 +88,8 @@ export class HairStrands {
   readonly roots: Root[] = [];
   private state: THREE.InstancedBufferAttribute;
 
-  constructor(scalp: THREE.Mesh, count: number) {
+  /** `region` is for a head other than the man's: where hair grows, and which way it lies. */
+  constructor(scalp: THREE.Mesh, count: number, region?: { keep: (spot: THREE.Vector3) => boolean; comb: (spot: THREE.Vector3, out: THREE.Vector3) => void }) {
     const random = seeded(7);
     const positions: number[] = [];
     const ups: number[] = [];
@@ -107,7 +109,7 @@ export class HairStrands {
     for (let face = 0; face < index.count; face += 3) {
       corner.forEach((item, at) => item.fromBufferAttribute(place, index.getX(face + at)).applyMatrix4(scalp.matrixWorld));
       const point = flatten(corner[0].x, corner[0].y, corner[0].z);
-      if (insideHairline(point) < -0.08) continue;
+      if (region ? !region.keep(corner[0]) : insideHairline(point) < -0.08) continue;
       total += edge[0].subVectors(corner[1], corner[0]).cross(edge[1].subVectors(corner[2], corner[0])).length();
       faces.push(face);
       areas.push(total);
@@ -146,6 +148,7 @@ export class HairStrands {
       comb.subVectors(spot, whorl).normalize();
       const low_ = Math.min(1, Math.max(0, (point.r - 0.9) / 0.7));
       comb.lerp(part.set(Math.sign(spot.x) * 0.05, -1, point.v > -1 ? -0.45 : 0), low_);
+      region?.comb(spot, comb);
       const lock = Math.sin(spot.x * 61 + spot.z * 47) + Math.sin(spot.x * 113 - spot.z * 83 + spot.y * 71);
       comb.addScaledVector(part.crossVectors(up, comb).normalize(), lock * 0.16 + (random() - 0.5) * 0.34);
       comb.addScaledVector(up, -comb.dot(up)).normalize();
@@ -189,6 +192,7 @@ export class HairStrands {
         uRoot: { value: new THREE.Color("#14100c") },
         uTip: { value: new THREE.Color("#524131") },
         uGraft: { value: new THREE.Color("#a87650") },
+        uGlow: { value: new THREE.Color(0) },
       },
     });
     this.mesh = new THREE.Mesh(shape, material);

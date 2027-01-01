@@ -11,52 +11,15 @@ import { Photo } from "@/components/landing/Photo";
 import { Go, RiseText, StepPhoto } from "@/components/landing/Pieces";
 import { WRAP } from "@/lib/wrap";
 import { LanguageSwitch } from "@/components/landing/SiteHeader";
-import { Ltr } from "@/components/Ltr";
-import type { NextSlot } from "@/lib/availability";
 import { CLINIC_EMAIL, CLINIC_PHONE } from "@/lib/clinic";
 import { cn } from "@/lib/cn";
 import { isDemoDoctor } from "@/lib/demoTeam";
-import { formatDate } from "@/lib/format";
 import type { Dictionary, Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
 import { toolsCopy } from "@/lib/toolsCopy";
 import type { Doctor } from "@/types/clinic";
 
 const TEL = `tel:${CLINIC_PHONE.replace(/[^+\d]/g, "")}`;
-
-export function HeroSection({ lang, open, next }: { lang: Lang; open: boolean; next: NextSlot | null }) {
-  const t = landing[lang];
-  const { requestSlot } = useBooking();
-  return (
-    <section id="top" className="hero relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-ink text-cream">
-      <h1 className="sr-only">{t.hero.title}</h1>
-      <div className="hero-photo">
-        <Photo name="hero" alt={t.hero.alt} fill priority sizes="(min-width: 768px) 60vw, 110vw" className="object-cover object-top" />
-      </div>
-      <div className={cn(WRAP, "relative pt-[4.6rem]")}>
-        <Wordmark rise />
-      </div>
-      <div className={cn(WRAP, "hero-foot relative mt-auto grid grid-cols-[1fr_auto] items-end gap-x-6 gap-y-5 pb-8 md:grid-cols-12 md:pb-10")}>
-        <p className="site-label col-span-2 max-w-[19rem] md:col-span-3">{t.hero.one}</p>
-        <div className="site-label md:col-span-4 md:col-start-8 lg:col-span-3 lg:col-start-9">
-          <p className="flex items-center gap-2.5">
-            <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", open ? "bg-cream" : "border border-cream")} />
-            {open ? t.open : t.closed}
-          </p>
-          {next ? (
-            <p className="mt-1">
-              {t.nextSlot}:{" "}
-              <button type="button" title={t.takeSlot} onClick={() => requestSlot({ doctorId: next.doctorId, date: next.date, slot: next.slot })} className="border-b border-current/50 transition-colors hover:border-current">
-                {formatDate(next.date, lang)} · <Ltr>{next.slot}</Ltr>
-              </button>
-            </p>
-          ) : null}
-        </div>
-        <a href="#intro" className="site-link justify-self-end md:col-span-1 md:col-start-12">{t.hero.scroll} <Go down /></a>
-      </div>
-    </section>
-  );
-}
 
 /** Dark opening statement: one photo, one sentence, the numbers. */
 export function IntroSection({ lang }: { lang: Lang }) {

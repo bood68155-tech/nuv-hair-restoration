@@ -12,12 +12,14 @@ import type { Lang } from "@/lib/i18n";
  * Frame for the 3D head. three.js and the models load only when the frame comes near the
  * screen. Until then, and where WebGL is missing, a still picture of the same type is shown.
  */
-export function HeadStage({ lang, type, withPlan, priority = false, className }: {
+export function HeadStage({ lang, type, withPlan, priority = false, dark = false, className }: {
   lang: Lang;
   type: HairType;
   /** Offers the switch between the hair as it is and the graft plan. */
   withPlan: boolean;
   priority?: boolean;
+  /** On a night background. */
+  dark?: boolean;
   className?: string;
 }) {
   const t = hairTypesCopy[lang];
@@ -49,6 +51,7 @@ export function HeadStage({ lang, type, withPlan, priority = false, className }:
         const light = window.innerWidth < 768 || (navigator.hardwareConcurrency || 8) <= 2;
         const head = new HeadScene(canvas.current, {
           strands: light ? 26000 : 42000,
+          dark,
           still: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
           onReady: () => setReady(true),
           onLost: () => setFailed(true),
@@ -77,7 +80,7 @@ export function HeadStage({ lang, type, withPlan, priority = false, className }:
       scene.current?.dispose();
       scene.current = null;
     };
-  }, []);
+  }, [dark]);
 
   function move(event: PointerEvent) {
     if (!drag.current) return;
@@ -116,15 +119,15 @@ export function HeadStage({ lang, type, withPlan, priority = false, className }:
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-end justify-between gap-3">
         {withPlan && !failed ? (
-          <div className="pointer-events-auto flex border border-ink bg-sand">
+          <div className={cn("pointer-events-auto flex border", dark ? "border-cream/40 bg-ink" : "border-ink bg-sand")}>
             {[false, true].map((value) => (
-              <button key={String(value)} type="button" aria-pressed={planned === value} onClick={() => setWantsPlan(value)} className={cn("site-label min-h-11 px-4 transition-colors duration-300", planned === value ? "bg-ink text-cream" : "hover:bg-cream")}>
+              <button key={String(value)} type="button" aria-pressed={planned === value} onClick={() => setWantsPlan(value)} className={cn("site-label min-h-11 px-4 transition-colors duration-300", planned === value ? (dark ? "bg-cream text-ink" : "bg-ink text-cream") : dark ? "hover:bg-cream/15" : "hover:bg-cream")}>
                 {value ? t.plan : t.now}
               </button>
             ))}
           </div>
         ) : <span />}
-        {live ? <p className={cn("text-[13px] text-muted", planned && "max-w-[34ch]")}>{planned ? t.planNote : t.drag}</p> : null}
+        {live ? <p className={cn("text-[13px]", dark ? "text-cream/70" : "text-muted", planned && "max-w-[34ch]")}>{planned ? t.planNote : t.drag}</p> : null}
       </div>
     </div>
   );

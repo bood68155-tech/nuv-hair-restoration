@@ -22,9 +22,6 @@ interface TypeCopy {
 interface Copy {
   title: string;
   lead: string;
-  teaserTitle: string;
-  teaserLead: string;
-  teaserCta: string;
   pick: string;
   drag: string;
   canvas: (name: string) => string;
@@ -49,16 +46,13 @@ interface Copy {
   next: string;
   compare: string;
   field: string;
-  journey: { label: string; skip: string; scroll: string; jump: string; gameTitle: string; gameLead: string; grafts: string; again: string; turn: string; done: string; gameNote: string };
+  journey: { label: string; skip: string; scroll: string; jump: string; gameTitle: string; gameLead: string; grafts: string; again: string; turn: string; done: string; gameNote: string; opening: string; whose: string; man: string; woman: string; density: string; strong: string; womanStrong: string; gameBack: string; womanBack: string; backLead: string; womanTitle: string; womanLead: string; womanNote: string; womanDone: string; women: { name: string; short: string; mark: string | null }[] };
   types: Record<HairType, TypeCopy>;
 }
 
 const ar: Copy = {
   title: "أي واحد يشبه شعرك؟",
-  lead: "ثمانية أنواع على رأس ثلاثي الأبعاد. مرّر لترى كيف يتغيّر الشعر من نوع إلى آخر، ثم افتح صفحة الأقرب إليك.",
-  teaserTitle: "اعرف نوع شعرك أولاً.",
-  teaserLead: "من الشعر الكامل إلى الرأس الأقرع. اختر النوع وسترى الشعر يتغيّر أمامك.",
-  teaserCta: "كل الأنواع بالتفصيل",
+  lead: "ثمانية أنواع على رأس ثلاثي الأبعاد. اختر النوع وأدر الرأس، ثم افتح صفحة الأقرب إليك.",
   pick: "اختر نوع الشعر",
   drag: "اسحب لتدير الرأس",
   canvas: (name) => `رأس ثلاثي الأبعاد: ${name}. استخدم الأسهم لإدارته.`,
@@ -88,6 +82,18 @@ const ar: Copy = {
     gameTitle: "والآن ازرعه أنت", gameLead: "مرّر الماوس أو إصبعك على أعلى الرأس.",
     grafts: "بصيلة تقديرية", again: "ابدأ من جديد", turn: "أدر الرأس", done: "تغطية جميلة. احسب خطتك الحقيقية",
     gameNote: "لعبة توضيحية. العدد الحقيقي يحدده الطبيب بعد الفحص.",
+    opening: "كل خط هنا يبدأ بشعرة.", whose: "اختر الرحلة", man: "رجل", woman: "امرأة", density: "من الفرق امتلأ",
+    strong: "ويعود بقوة", womanStrong: "وتعود الكثافة",
+    gameBack: "عاد كما كان", womanBack: "امتلأ الفرق", backLead: "هكذا بدأت الرحلة. في الواقع تكون الكثافة بعد الزراعة أقل من الأصل عادةً، والطبيب يشرح لك المتوقع.",
+    womanTitle: "والآن املئي الفرق", womanLead: "مرّري الماوس أو إصبعك على الفرق في أعلى الرأس.",
+    womanNote: "لعبة توضيحية. كثير من حالات الترقق عند النساء تُعالج دون زراعة، والطبيب يحدد السبب أولاً.", womanDone: "أرسلي صورك للتقييم",
+    women: [
+      { name: "كثافة كاملة", short: "الفرق رفيع والشعر يغطي الفروة.", mark: null },
+      { name: "بداية الترقق", short: "يتساقط الشعر أكثر من المعتاد، ويبدأ الفرق بالظهور.", mark: null },
+      { name: "فرق أوسع", short: "يظهر خط من الفروة في الوسط، والخط الأمامي في مكانه.", mark: "Ludwig I" },
+      { name: "ترقق واضح", short: "تتسع المنطقة حول الفرق ويقل حجم الشعر.", mark: "Ludwig II" },
+      { name: "ترقق متقدم", short: "تظهر الفروة في أعلى الرأس، ويبقى إطار الشعر حول الوجه غالباً.", mark: "Ludwig III" },
+    ],
   },
   types: {
     full: {
@@ -159,10 +165,7 @@ const ar: Copy = {
 
 const en: Copy = {
   title: "Which one looks like your hair?",
-  lead: "Eight types on a 3D head. Scroll to watch the hair change from one to the next, then open the page of the closest one.",
-  teaserTitle: "Know your hair type first.",
-  teaserLead: "From a full head of hair to a bare one. Pick a type and watch the hair change.",
-  teaserCta: "All types in detail",
+  lead: "Eight types on a 3D head. Pick a type, turn the head, then open the page of the closest one.",
   pick: "Pick a hair type",
   drag: "Drag to turn the head",
   canvas: (name) => `3D head: ${name}. Use the arrow keys to turn it.`,
@@ -192,6 +195,18 @@ const en: Copy = {
     gameTitle: "Now you plant it", gameLead: "Move the mouse or your finger over the top of the head.",
     grafts: "estimated grafts", again: "Start again", turn: "Turn the head", done: "Nice coverage. Calculate your real plan",
     gameNote: "Just an illustration. The doctor sets the real number.",
+    opening: "Every line here starts with a hair.", whose: "Choose a story", man: "Man", woman: "Woman", density: "of the parting filled",
+    strong: "And it grows back", womanStrong: "And it fills again",
+    gameBack: "Back again", womanBack: "Filled again", backLead: "Just as the story began. In real life the density after a transplant is usually lower than the original, and the doctor explains what to expect.",
+    womanTitle: "Now fill the parting", womanLead: "Move the mouse or your finger along the parting on top.",
+    womanNote: "Just an illustration. Much of the thinning women have is treated without a transplant, and the doctor looks for the cause first.", womanDone: "Send photos for a first opinion",
+    women: [
+      { name: "Full density", short: "A fine parting, with hair covering the scalp.", mark: null },
+      { name: "Early thinning", short: "More hair falls than usual and the parting starts to show.", mark: null },
+      { name: "Wider parting", short: "A line of scalp shows in the middle. The hairline stays in place.", mark: "Ludwig I" },
+      { name: "Clear thinning", short: "The area around the parting widens and the volume drops.", mark: "Ludwig II" },
+      { name: "Advanced thinning", short: "The scalp shows on top, while the hair framing the face usually stays.", mark: "Ludwig III" },
+    ],
   },
   types: {
     full: {

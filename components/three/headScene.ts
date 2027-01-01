@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { addEyes, eyeUniforms } from "@/components/three/eyes";
 import { HairStrands } from "@/components/three/strands";
 import { flatten, graftsPlanned, hairLeft } from "@/lib/hairField";
 import type { HairType } from "@/lib/hairTypes";
@@ -27,7 +28,7 @@ const PLAN_VIEWS: Partial<Record<HairType, [number, number]>> = { crown: [0.6, 0
 const modelsFor = (type: HairType): ModelName[] => (type === "women" ? ["woman"] : type === "full" ? ["bald", "hair"] : ["bald"]);
 const wrapTurn = (from: number, to: number) => from + THREE.MathUtils.euclideanModulo(to - from + Math.PI, Math.PI * 2) - Math.PI;
 
-export interface HeadOptions { strands: number; still: boolean; onReady: () => void; onLost: () => void }
+export interface HeadOptions { strands: number; dark?: boolean; still: boolean; onReady: () => void; onLost: () => void }
 
 /** The 3D head: three models on the same spot, and hair that grows or goes as the type changes. */
 export class HeadScene {
@@ -40,6 +41,7 @@ export class HeadScene {
   private strands: HairStrands | null = null;
   private scalp: THREE.Mesh | null = null;
   private cover = { value: 1 };
+  private eyes = eyeUniforms();
   private type: HairType = "bald";
   private planned = false;
   private blend = 1;
@@ -64,6 +66,15 @@ export class HeadScene {
     rim.position.set(-2, 1.4, -1.4);
     // The lights travel with the camera, so every side of the head is lit the same way.
     this.camera.add(key, rim);
+    if (options.dark) {
+      // At night: less light from the room, more from the violet window and the warm mirror behind.
+      this.scene.environmentIntensity = 0.42;
+      rim.color.set("#9a78ff");
+      rim.intensity = 4;
+      const mirror = new THREE.DirectionalLight("#ffb07c", 2.2);
+      mirror.position.set(2.1, 0.9, -1.5);
+      this.camera.add(mirror);
+    }
     this.scene.add(this.camera);
     canvas.addEventListener("webglcontextlost", this.lost);
   }
@@ -111,7 +122,11 @@ export class HeadScene {
       if (material.map) material.map.anisotropy = 4;
       const isScalp = name === "bald" && item.name === "scalp";
       if (isScalp) this.addHair(item);
-      this.dress(material, name, show, leaving, isScalp);
+      // The scalp under her hair belongs to the home page story.
+      if (item.name === "under") item.visible = false;
+      if (name === "woman" && item.name === "hair") material.color.setRGB(1.05, 0.99, 0.92);
+      if (item.name === "shirt" || item.name === "collar") material.color.set(name === "woman" ? "#3d2f5e" : "#2c2244");
+      this.dress(material, name, show, leaving, isScalp, (name === "bald" && item.name === "bust") || (name === "woman" && item.name === "woman"));
     });
     root.visible = false;
     this.scene.add(root);
@@ -127,7 +142,7 @@ export class HeadScene {
   }
 
   /** One model gives way to the next from the top down; the scalp also darkens under the hair. */
-  private dress(material: THREE.MeshStandardMaterial, name: ModelName, show: { value: number }, leaving: { value: number }, isScalp: boolean) {
+  private dress(material: THREE.MeshStandardMaterial, name: ModelName, show: { value: number }, leaving: { value: number }, isScalp: boolean, isFace: boolean) {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uShow = show;
       shader.uniforms.uLeaving = leaving;
@@ -146,8 +161,9 @@ export class HeadScene {
           #include <map_fragment>
           ${isScalp ? "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.037, 0.023), clamp(vShade, 0.0, 1.0) * 0.8);" : ""}
           ${name === "woman" ? PARTING : ""}`);
+      if (isFace) addEyes(shader, name === "woman" ? "woman" : "man", this.eyes);
     };
-    material.customProgramCacheKey = () => `${name}-${isScalp}`;
+    material.customProgramCacheKey = () => `${name}-${isScalp}-${isFace}`;
   }
 
   /** Show another type, or the same one with its graft plan. */
@@ -251,6 +267,8 @@ export class HeadScene {
     if (this.strands) this.strands.mesh.visible = !hair && (this.models.bald?.show.value ?? 0) > 0.5;
 
     this.place();
+    const { x, y, z } = this.camera.position;
+    this.eyes.uGaze.value.set(x, y * 0.75 + 0.16, Math.max(0.9, z));
     this.renderer.render(this.scene, this.camera);
     if (busy && this.seen) this.frame = requestAnimationFrame(this.tick);
   };

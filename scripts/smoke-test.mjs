@@ -80,9 +80,9 @@ try {
     homeAr.text.includes('dir="rtl"') && homeAr.text.includes("نوف لزراعة الشعر"),
   );
   check("Home: language switch in both languages", home.text.includes("عربي") && homeAr.text.includes(">EN<"));
-  check("Home: hair types and page index present", home.text.includes('id="hair-types"') && ["/hair-types", "/techniques", "/results", "/calculator", "/about", "/assessment", "/faq"].every((href) => home.text.includes(`href="${href}"`)));
+  check("Home: hair journey and page index present", home.text.includes('id="top"') && home.text.includes("clinic-night") && ["/hair-types", "/techniques", "/results", "/calculator", "/about", "/assessment", "/faq"].every((href) => home.text.includes(`href="${href}"`)));
   const pages = {};
-  for (const [name, mark] of [["hair-types", "Receding temples"], ["techniques", 'id="techniques"'], ["results", 'id="results"'], ["calculator", 'id="calculator"'], ["about", 'id="team"'], ["faq", 'id="faq"']]) {
+  for (const [name, mark] of [["hair-types", 'id="hair-types"'], ["techniques", 'id="techniques"'], ["results", 'id="results"'], ["calculator", 'id="calculator"'], ["about", 'id="team"'], ["faq", 'id="faq"']]) {
     pages[name] = await call(`/${name}`);
     check(`GET /${name} → 200 with its section`, pages[name].res.status === 200 && pages[name].text.includes(mark), pages[name].res.status);
   }
@@ -97,7 +97,7 @@ try {
   check("GET /care and /assessment → 200", care.res.status === 200 && care.text.includes('id="track"') && form.res.status === 200 && form.text.includes('name="phone"'));
   const lost = await call("/no-such-page");
   check("Unknown page → designed 404", lost.res.status === 404 && lost.text.includes("This page is not here."));
-  check("Home: real photos in place", home.text.includes("pexels-photo-18215475") && ["21810006", "27138343", "38068749"].every((id) => pages.techniques.text.includes(`pexels-photo-${id}`)));
+  check("Home: real photos in place", home.text.includes("pexels-photo-") && ["21810006", "27138343", "38068749"].every((id) => pages.techniques.text.includes(`pexels-photo-${id}`)));
   check("Results: before/after photo credited", pages.results.text.includes("Akaciamedical") && pages.results.text.includes("CC BY-SA 4.0"));
   check("Techniques: package data from DB", pages.techniques.text.includes("DHI Sapphire") && pages.techniques.text.includes("FUE Micro") && pages.techniques.text.includes("PRP Boost"));
   const img = await fetch(`${BASE}/images/hero-portrait.png`);
