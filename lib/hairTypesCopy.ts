@@ -49,12 +49,13 @@ interface Copy {
   next: string;
   compare: string;
   field: string;
+  gallery: { label: string; jump: string; skip: string; scroll: string };
   types: Record<HairType, TypeCopy>;
 }
 
 const ar: Copy = {
   title: "أي واحد يشبه شعرك؟",
-  lead: "ثمانية أنواع على رأس ثلاثي الأبعاد. اختر الأقرب إليك، وأدر الرأس لتراه من كل جهة، ثم افتح صفحته لتعرف خياراتك.",
+  lead: "ثمانية أنواع على رأس ثلاثي الأبعاد. مرّر لتراها واحداً واحداً، وأدر الرأس كما تشاء، ثم افتح صفحة الأقرب إليك.",
   teaserTitle: "اعرف نوع شعرك أولاً.",
   teaserLead: "من الشعر الكامل إلى الرأس الأقرع. اختر النوع وسترى الشعر يتغيّر أمامك.",
   teaserCta: "كل الأنواع بالتفصيل",
@@ -82,6 +83,7 @@ const ar: Copy = {
   next: "النوع التالي",
   compare: "الأنواع جنباً إلى جنب",
   field: "نوع الشعر",
+  gallery: { label: "معرض أنواع الشعر", jump: "انتقل إلى نوع", skip: "تخطَّ المعرض", scroll: "مرّر لترى النوع التالي" },
   types: {
     full: {
       name: "شعر كامل",
@@ -152,7 +154,7 @@ const ar: Copy = {
 
 const en: Copy = {
   title: "Which one looks like your hair?",
-  lead: "Eight types on a 3D head. Pick the closest one, turn the head to see every side, then open its page to read your options.",
+  lead: "Eight types on a 3D head. Scroll to see them one by one, turn the head as you like, then open the page of the closest one.",
   teaserTitle: "Know your hair type first.",
   teaserLead: "From a full head of hair to a bare one. Pick a type and watch the hair change.",
   teaserCta: "All types in detail",
@@ -180,6 +182,7 @@ const en: Copy = {
   next: "Next type",
   compare: "The types side by side",
   field: "Hair type",
+  gallery: { label: "Gallery of hair types", jump: "Go to a type", skip: "Skip the gallery", scroll: "Scroll for the next type" },
   types: {
     full: {
       name: "Full hair",

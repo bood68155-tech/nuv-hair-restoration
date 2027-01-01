@@ -13,7 +13,7 @@ import { WRAP } from "@/lib/wrap";
 export function HairTypeCards({ lang }: { lang: Lang }) {
   const t = hairTypesCopy[lang];
   return (
-    <section className="bg-cream">
+    <section id="types" className="scroll-mt-10 bg-cream">
       <div className={cn(WRAP, "py-24 md:py-32")}>
         <RiseText className="site-heading" text={t.compare} />
         <ul className="mt-10 grid grid-cols-2 gap-x-4 gap-y-10 md:mt-14 lg:grid-cols-4 lg:gap-x-5 lg:gap-y-14">

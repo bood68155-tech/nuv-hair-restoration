@@ -110,7 +110,7 @@ export function HeadStage({ lang, type, withPlan, priority = false, className }:
         onKeyDown={press}
         className={cn("absolute inset-0 touch-pan-y select-none", live && "cursor-grab active:cursor-grabbing")}
       >
-        <Image src={hairTypeImage(type)} alt="" fill priority={priority} draggable={false} sizes="(min-width: 1024px) 50vw, 100vw" className={cn("head-fade object-contain transition-opacity duration-700", live && "opacity-0")} />
+        <Image src={hairTypeImage(type)} alt="" fill priority={priority} draggable={false} sizes="(min-width: 1024px) 50vw, 100vw" className={cn("head-fade object-contain object-bottom transition-opacity duration-700", live && "opacity-0")} />
         {failed ? null : <canvas ref={canvas} aria-hidden className={cn("head-fade absolute inset-0 h-full w-full transition-opacity duration-700", live ? "opacity-100" : "opacity-0")} />}
       </div>
 

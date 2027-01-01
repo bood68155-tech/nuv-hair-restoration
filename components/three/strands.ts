@@ -51,6 +51,8 @@ const FRAGMENT = /* glsl */ `
   uniform vec3 uRoot;
   uniform vec3 uTip;
   uniform vec3 uGraft;
+  uniform vec3 uKey;    // where the main light stands, seen from the camera
+  uniform vec2 uLevels; // strength of the main light and of the rim light
   varying float vAlong;
   varying float vTone;
   varying float vGraft;
@@ -64,15 +66,17 @@ const FRAGMENT = /* glsl */ `
   }
 
   void main() {
-    vec3 key = normalize(vec3(0.5, 0.9, 0.75));
+    vec3 key = normalize(uKey);
     vec3 rim = normalize(vec3(-0.8, 0.5, -0.45));
     vec3 base = mix(uRoot, uTip, smoothstep(0.0, 1.0, vAlong) * 0.75 + vTone * 0.25) * (0.72 + 0.56 * vTone);
     base = mix(base, uGraft * (0.7 + 0.5 * vTone), vGraft * 0.85);
     float facing = 0.45 + 0.55 * max(0.0, dot(vUp, key));
     float wrap = sqrt(max(0.0, 1.0 - pow(dot(vTangent, key), 2.0)));
-    vec3 color = base * (0.5 + 0.9 * facing * wrap) * mix(0.42, 1.0, smoothstep(0.0, 0.55, vAlong));
-    color += (base * 1.1 + 0.018) * shine(key, 48.0) * 0.8 * facing;
-    color += base * shine(rim, 16.0) * 0.35;
+    vec3 color = base * uLevels.x * (0.5 + 0.9 * facing * wrap) * mix(0.42, 1.0, smoothstep(0.0, 0.55, vAlong));
+    color += (base * 1.1 + 0.018) * shine(key, 48.0) * 0.8 * facing * uLevels.x;
+    color += base * shine(rim, 16.0) * 0.35 * uLevels.y;
+    // In the dark only the hairs at the outline catch the light.
+    color += vec3(0.5, 0.47, 0.44) * pow(1.0 - abs(dot(vUp, vView)), 3.0) * max(0.0, uLevels.y - 1.0) * 0.16;
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -188,6 +192,8 @@ export class HairStrands {
         uWidth: { value: 0.00125 * Math.sqrt(46000 / count) },
         uRoot: { value: new THREE.Color("#14100c") },
         uTip: { value: new THREE.Color("#524131") },
+        uKey: { value: new THREE.Vector3(0.5, 0.9, 0.75) },
+        uLevels: { value: new THREE.Vector2(1, 1) },
         uGraft: { value: new THREE.Color("#a87650") },
       },
     });

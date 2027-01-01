@@ -4,31 +4,26 @@ import Link from "next/link";
 import { useState } from "react";
 import { Ltr } from "@/components/Ltr";
 import { Go, RiseText } from "@/components/landing/Pieces";
-import { PlanLink } from "@/components/landing/PlanLink";
 import { HeadStage } from "@/components/three/HeadStage";
 import { cn } from "@/lib/cn";
 import { HAIR_TYPE_STAGE, HAIR_TYPES, hasPlan, type HairType } from "@/lib/hairTypes";
-import { hairTypesCopy, TYPE_TECHNIQUE } from "@/lib/hairTypesCopy";
+import { hairTypesCopy } from "@/lib/hairTypesCopy";
 import type { Lang } from "@/lib/i18n";
 import { WRAP } from "@/lib/wrap";
 
-/** The 3D head with the list of types beside it. `teaser` is the home page version, with its own heading. */
-export function HairTypesExplorer({ lang, teaser = false }: { lang: Lang; teaser?: boolean }) {
+/** Home page: the 3D head with the list of types beside it. The full tour is the gallery on /hair-types. */
+export function HairTypesExplorer({ lang }: { lang: Lang }) {
   const t = hairTypesCopy[lang];
   const [type, setType] = useState<HairType>("temples");
   const copy = t.types[type];
-  const stage = HAIR_TYPE_STAGE[type];
-  const technique = TYPE_TECHNIQUE[type];
 
   return (
     <section id="hair-types" className="bg-sand">
-      <div className={cn(WRAP, teaser ? "py-20 md:py-28" : "py-10 md:py-14")}>
-        {teaser ? (
-          <div className="mb-10 grid gap-4 lg:grid-cols-12 lg:gap-5">
+      <div className={cn(WRAP, "py-20 md:py-28")}>
+        <div className="mb-10 grid gap-4 lg:grid-cols-12 lg:gap-5">
             <RiseText className="site-heading lg:col-span-6" text={t.teaserTitle} />
             <p className="site-body max-w-[48ch] text-muted lg:col-span-5 lg:col-start-8">{t.teaserLead}</p>
           </div>
-        ) : null}
         <div className="grid gap-8 lg:grid-cols-12 lg:gap-5">
           <HeadStage lang={lang} type={type} withPlan={hasPlan(type)} className="h-[24rem] sm:h-[34rem] lg:col-span-7 lg:h-[min(46rem,calc(100svh-8rem))]" />
 
@@ -52,12 +47,11 @@ export function HairTypesExplorer({ lang, teaser = false }: { lang: Lang; teaser
               ))}
             </ul>
             <div aria-live="polite" className="mt-6 lg:min-h-[6.5rem]">
-              <p className="site-body max-w-[48ch]">{copy.short} {teaser ? null : copy.body}</p>
+              <p className="site-body max-w-[48ch]">{copy.short}</p>
             </div>
             <div className="mt-5 flex flex-wrap gap-x-8 gap-y-4">
               <Link href={`/hair-types/${type}`} className="site-link">{t.details} <Go /></Link>
-              {teaser ? <Link href="/hair-types" className="site-link">{t.teaserCta} <Go /></Link> : null}
-              {!teaser && hasPlan(type) && stage && technique ? <PlanLink stage={stage} technique={technique}>{t.calculate}</PlanLink> : null}
+              <Link href="/hair-types" className="site-link">{t.teaserCta} <Go /></Link>
             </div>
             <p className="mt-6 text-[13px] leading-relaxed text-muted">{t.note}</p>
           </div>
