@@ -1331,3 +1331,71 @@ html[data-seen] .hero {
 .hover-line[aria-current="page"]::after {
   transform: scaleX(1);
 }
+
+/* Hair journey: names in large type, hair drifting over them, planting at the end. */
+.journey-room {
+  position: absolute;
+  inset: 0 -7%;
+  /* The mirror in the picture hangs behind the head: on the left in Arabic, on the right in English. */
+  transform: translateX(calc((var(--place, 0) - 0.5) * 5%));
+}
+
+[dir="ltr"] .journey-room img {
+  transform: scaleX(-1);
+}
+
+/* Room and figure both sink into the page colour, where the stage names stand. */
+.journey-floor {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  background: linear-gradient(transparent 66%, var(--color-sand) 88%);
+}
+
+.journey-play {
+  cursor: crosshair;
+  /* Sideways strokes plant; moving up or down still scrolls the page. */
+  touch-action: pan-y;
+}
+
+@media (max-width: 1023px) {
+  .journey-room { inset: 0 0 36%; transform: none; }
+  .journey-room img { object-position: 33% 50%; }
+  .journey-floor { background: linear-gradient(transparent 40%, var(--color-sand) 60%); }
+}
+
+.site .journey-name {
+  overflow: hidden;
+  padding-bottom: 0.12em;
+  font-size: clamp(1.9rem, 5.6vw, 6.2rem);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.05em;
+  text-transform: uppercase;
+}
+
+[dir="rtl"] .site .journey-name {
+  line-height: 1.4;
+  letter-spacing: 0;
+}
+
+.journey-name > span {
+  display: block;
+  transform: translateY(105%);
+  transition: transform 0.8s var(--ease-out-expo);
+}
+
+.journey-words > :not(.journey-name) {
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.journey-words[data-on="true"] > :not(.journey-name) {
+  opacity: 1;
+  transition: opacity 0.6s ease 0.15s;
+}
+
+.journey-words[data-on="true"] .journey-name > span {
+  transform: none;
+}

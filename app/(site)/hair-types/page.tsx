@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { HairTypeCards } from "@/components/landing/HairTypeCards";
-import { HairTypesExplorer } from "@/components/landing/HairTypesExplorer";
+import { HairJourney } from "@/components/landing/HairJourney";
 import { PageIntro, PageNext } from "@/components/landing/PageParts";
 import { hairTypesCopy } from "@/lib/hairTypesCopy";
 import { getLang } from "@/lib/lang";
@@ -16,7 +16,7 @@ export default async function HairTypesPage() {
   return (
     <>
       <PageIntro lang={lang} title={t.title} lead={t.lead} />
-      <HairTypesExplorer lang={lang} />
+      <HairJourney lang={lang} />
       <HairTypeCards lang={lang} />
       <PageNext lang={lang} current="/hair-types" />
     </>

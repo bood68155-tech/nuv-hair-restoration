@@ -47,7 +47,7 @@ const VERTEX = /* glsl */ `
   }
 `;
 
-const FRAGMENT = /* glsl */ `
+export const STRAND_FRAGMENT = /* glsl */ `
   uniform vec3 uRoot;
   uniform vec3 uTip;
   uniform vec3 uGraft;
@@ -79,12 +79,12 @@ const FRAGMENT = /* glsl */ `
   }
 `;
 
-interface Root { point: ScalpPoint; random: number; noise: number }
+export interface Root { point: ScalpPoint; random: number; noise: number }
 
 /** Roots spread evenly over the scalp, each with its own growth direction. */
 export class HairStrands {
   readonly mesh: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>;
-  private roots: Root[] = [];
+  readonly roots: Root[] = [];
   private state: THREE.InstancedBufferAttribute;
 
   constructor(scalp: THREE.Mesh, count: number) {
@@ -180,7 +180,7 @@ export class HairStrands {
 
     const material = new THREE.ShaderMaterial({
       vertexShader: VERTEX,
-      fragmentShader: FRAGMENT,
+      fragmentShader: STRAND_FRAGMENT,
       side: THREE.DoubleSide,
       uniforms: {
         uBlend: { value: 1 },

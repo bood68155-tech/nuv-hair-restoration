@@ -15,13 +15,15 @@ header, footer and booking form mounted, so a choice made on one page carries to
 | Page | What it holds |
 | --- | --- |
 | `/` | Hero, intro, 3D hair types, index of the pages |
-| `/hair-types`, `/hair-types/[type]` | Eight hair types on a 3D head, and a page for each |
+| `/hair-types` | One head loses its hair strand by strand on scroll, then the visitor plants it back; cards for all types below |
+| `/hair-types/[type]` | A page for each type |
 | `/techniques`, `/results`, `/calculator`, `/about`, `/faq` | One subject each |
 | `/assessment`, `/care` | Photo assessment, aftercare and request tracking |
 
 ### The 3D head
 
-`public/models` holds three compressed models: the same man bald and with hair, and a woman.
+`public/models` holds the man (`head-bald`), his full hair as a separate piece (`head-hair`) and a woman.
+The consultation room behind the journey is `public/images/clinic-room.webp`, rendered for this site.
 Hair between "full" and "bare" is drawn strand by strand on the bald model.
 
 | Part | Where |

@@ -23,7 +23,8 @@ const VIEWS: Record<HairType, [number, number]> = {
 /** With the plan on, look from the front, where the grafts go first. */
 const PLAN_VIEWS: Partial<Record<HairType, [number, number]>> = { crown: [0.6, 0.62], extensive: [0.55, 0.42] };
 
-const modelFor = (type: HairType): ModelName => (type === "women" ? "woman" : type === "full" ? "hair" : "bald");
+/** The man with a full head is the bald one wearing his own hair. */
+const modelsFor = (type: HairType): ModelName[] => (type === "women" ? ["woman"] : type === "full" ? ["bald", "hair"] : ["bald"]);
 const wrapTurn = (from: number, to: number) => from + THREE.MathUtils.euclideanModulo(to - from + Math.PI, Math.PI * 2) - Math.PI;
 
 export interface HeadOptions { strands: number; still: boolean; onReady: () => void; onLost: () => void }
@@ -78,7 +79,7 @@ export class HeadScene {
     const [turn, height] = this.viewOf();
     this.view = { turn: turn - (this.options.still ? 0 : 0.5), height };
     this.aim = { turn, height };
-    await this.load(modelFor(type));
+    await Promise.all(modelsFor(type).map((name) => this.load(name)));
     if (this.dead) return;
     this.apply(true);
     this.options.onReady();
@@ -104,8 +105,9 @@ export class HeadScene {
     root.traverse((item) => {
       if (!(item instanceof THREE.Mesh)) return;
       const material = item.material as THREE.MeshStandardMaterial;
-      material.roughness = name === "bald" ? 0.58 : 0.66;
+      material.roughness = item.name === "shirt" || item.name === "collar" ? 0.92 : name === "bald" ? 0.58 : 0.66;
       material.metalness = 0;
+      if (name === "hair") material.color.setRGB(1.14, 0.98, 0.84);
       if (material.map) material.map.anisotropy = 4;
       const isScalp = name === "bald" && item.name === "scalp";
       if (isScalp) this.addHair(item);
@@ -156,22 +158,22 @@ export class HeadScene {
     const [turn, height] = this.viewOf();
     this.aim = { turn: wrapTurn(this.aim.turn, turn), height };
     this.wake();
-    await this.load(modelFor(type));
+    await Promise.all(modelsFor(type).map((name) => this.load(name)));
     // A later choice may have arrived while this model was loading.
     if (this.dead || this.type !== type || this.planned !== planned) return;
     this.apply(this.options.still);
   }
 
   private apply(now: boolean) {
-    const name = modelFor(this.type);
+    const names = modelsFor(this.type);
     for (const key of Object.keys(this.models) as ModelName[]) {
       const model = this.models[key]!;
-      model.target = key === name ? 1 : 0;
+      model.target = names.includes(key) ? 1 : 0;
       model.leaving.value = 1 - model.target;
       if (now) model.show.value = model.target;
     }
     // Under the models with hair of their own the strands stay out of the way.
-    if (this.strands && this.scalp && name !== "woman") {
+    if (this.strands && this.scalp && this.type !== "women") {
       this.strands.set(this.type, this.planned);
       this.shadeScalp();
       this.blend = now ? 1 : 0;
@@ -244,9 +246,8 @@ export class HeadScene {
       }
       model.root.visible = model.show.value > 0;
     }
-    // Once the man's own hair is fully there, the bald model and its strands would only show through.
+    // Under the man's own hair the strands would only show through.
     const hair = this.models.hair?.show.value === 1;
-    if (this.models.bald && hair) this.models.bald.root.visible = false;
     if (this.strands) this.strands.mesh.visible = !hair && (this.models.bald?.show.value ?? 0) > 0.5;
 
     this.place();
