@@ -24,7 +24,7 @@ const STAGES: readonly HairType[] = ["full", "shedding", "temples", "crown", "ba
 /** Grafts that stand for a fully planted top, from the middle of the range the calculator gives for NW6. */
 const FULL_GRAFTS = 3900;
 /** Scroll length of one stop, in percent of the screen height. */
-const STEP = 125;
+const STEP = 115;
 
 /** Each stop rests for a while, then the hair moves on to the next one. */
 function placeAt(progress: number, stops: number) {
@@ -42,7 +42,7 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
   const t = hairTypesCopy[lang];
   const j = t.journey;
   const site = landing[lang];
-  const { requestSlot } = useBooking();
+  const { requestSlot, openBooking } = useBooking();
   const track = useRef<HTMLElement>(null);
   const room = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -57,8 +57,10 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
   const stages = woman
     ? j.women.map((stage) => ({ ...stage, type: "women" as HairType }))
     : STAGES.map((type) => ({ name: t.types[type].name, short: t.types[type].short, mark: HAIR_TYPE_STAGE[type], type }));
-  const stops = stages.length + 1;
-  const end = active === stops - 1;
+  const stops = stages.length + 2;
+  /** The planting, and after it the hair growing back by itself. */
+  const end = active === stops - 2;
+  const last = active === stops - 1;
   const live = ready === who && !failed;
   const playing = live && end;
 
@@ -75,7 +77,8 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
       const { top, height } = section.getBoundingClientRect();
       let place = placeAt(Math.max(0, Math.min(1, -top / Math.max(1, height - box.clientHeight))), stops);
       if (still) place = Math.round(place);
-      setActive(Math.floor(place + 0.4));
+      // The last words come as soon as the hair starts to grow.
+      setActive(place > stops - 1.85 ? stops - 1 : Math.min(stops - 2, Math.floor(place + 0.4)));
       box.style.setProperty("--place", String(place / (stops - 1)));
       box.style.setProperty("--left", String(Math.min(1, place * 1.4)));
       scene.current?.setPlace(place, box.clientWidth < 1024 ? 0 : lang === "ar" ? -1 : 1);
@@ -155,7 +158,7 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
   }
 
   const words = (on: boolean) => ({ inert: !on, "data-on": on, className: cn("journey-words absolute inset-x-0 bottom-0 max-lg:z-20 lg:bottom-auto lg:top-0", end && "pointer-events-none") });
-  const names = [...stages.map((stage) => stage.name), woman ? j.womanTitle : j.gameTitle];
+  const names = [...stages.map((stage) => stage.name), woman ? j.womanTitle : j.gameTitle, woman ? j.womanStrong : j.strong];
 
   return (
     <section id="top" ref={track} aria-label={j.label} className="journey relative bg-ink text-cream" style={{ height: `${stops * STEP + 100}svh` }}>
@@ -208,6 +211,14 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
                 {share <= 0.55 ? null : woman ? <Link href="/assessment?type=women" className="site-link">{j.womanDone} <Go /></Link> : <PlanLink stage="NW6" technique="FUE Micro">{j.done}</PlanLink>}
               </div>
               <p className="mt-2 max-w-[48ch] text-[13px] leading-relaxed text-cream/70 lg:mt-4">{woman ? j.womanNote : j.gameNote}</p>
+            </article>
+            <article {...words(last)}>
+              <h2 className="journey-name"><span>{woman ? j.womanStrong : j.strong}</span></h2>
+              <p className="site-body mt-3 max-w-[44ch] text-cream/80 lg:mt-5">{j.backLead}</p>
+              <div className="relative z-20 mt-5 flex flex-wrap gap-x-8 gap-y-4">
+                <button type="button" onClick={openBooking} className="site-link">{site.book} <Go /></button>
+                <Link href={woman ? "/assessment?type=women" : "/assessment"} className="site-link">{t.assess} <Go /></Link>
+              </div>
             </article>
           </div>
 

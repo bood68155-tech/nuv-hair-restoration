@@ -18,6 +18,7 @@ const VERTEX = /* glsl */ `
   uniform float uWidth;
   uniform float uBack;   // 1 when the hair is back as it was at the start
   uniform float uLong;   // planted hair grows longer as the head fills
+  uniform float uSurge;  // the last scene: every root sends out a strong new hair
   uniform float uUnder;  // 0 while his own long hair still covers the short strands
   varying float vAlong;
   varying float vTone;
@@ -41,9 +42,13 @@ const VERTEX = /* glsl */ `
     if (fall >= 1.0) {
       // Gone. In the last scene donor hair returns, and planted hair grows.
       float sprout = second.y < 0.0 ? 0.0 : clamp((uTime - second.y) / 0.9, 0.0, 1.0);
+      if (second.x > -0.5) sprout = max(sprout, smoothstep(0.0, 1.0, clamp((uSurge - traits.y * 0.34) / 0.22, 0.0, 1.0)));
       sprout = 1.0 - pow(1.0 - sprout, 3.0);
       grown = max(second.x, sprout) * uGame;
-      if (second.x < 0.5) grown *= 1.0 + uLong;
+      grown *= 1.0 + uLong * (second.x < 0.5 ? 1.0 : uSurge);
+      // The new hair stands up and waves while it grows.
+      float power = uSurge * (1.0 - uBack);
+      comb2 = normalize(comb + up * 0.5 * power + vec3(sin(uTime * 2.1 + traits.y * 9.0 + root.x * 14.0), 0.0, cos(uTime * 1.7 + traits.y * 7.0 + root.z * 14.0)) * 0.3 * power);
       grown *= 1.0 - smoothstep(0.35, 0.95, uBack);
       vGraft = second.x > 0.5 ? 0.0 : 1.0 - uBack;
     } else if (fall <= 0.0) {
@@ -113,6 +118,8 @@ export abstract class StoryScene {
   protected dead = false;
   /** Once most of the head is planted the rest follows by itself, and the head ends as it began. */
   protected back = { aim: 0, value: 0 };
+  /** 0 to 1 through the last scene, where the hair grows back with the scroll. */
+  protected surge = 0;
   /** Camera for each stop: how far round, how high, how near. The last stop is the planting. */
   protected abstract readonly views: readonly [turn: number, height: number, near: number][];
   protected centre = 0.645;
@@ -162,7 +169,12 @@ export abstract class StoryScene {
   abstract clear(): void;
 
   protected get final() {
-    return this.views.length - 2;
+    return this.views.length - 3;
+  }
+
+  /** How much of the first picture is back, by planting or by the last scene. */
+  protected get restored() {
+    return Math.max(this.back.value, THREE.MathUtils.smoothstep(this.surge, 0.46, 0.94));
   }
 
   async start() {
@@ -263,7 +275,7 @@ export abstract class StoryScene {
       uniforms: {
         ...base,
         uWidth: { value: 0.00125 * Math.sqrt(46000 / this.options.strands) },
-        uLoss: { value: 0 }, uGame: { value: 0 }, uTime: { value: 0 }, uUnder: { value: 1 }, uBack: { value: 0 }, uLong: { value: 0 },
+        uLoss: { value: 0 }, uGame: { value: 0 }, uTime: { value: 0 }, uUnder: { value: 1 }, uBack: { value: 0 }, uSurge: { value: 0 }, uLong: { value: 0 },
         uGlow: { value: new THREE.Color("#9c86d8") },
         ...(tones.root ? { uRoot: { value: new THREE.Color(tones.root) } } : {}),
         ...(tones.tip ? { uTip: { value: new THREE.Color(tones.tip) } } : {}),
@@ -342,6 +354,7 @@ export abstract class StoryScene {
     this.extra += (this.extraAim - this.extra) * (this.options.still ? 1 : 1 - Math.exp(-step * 4));
 
     const game = ease(Math.min(1, Math.max(0, this.place - this.final)));
+    this.surge = Math.min(1, Math.max(0, this.place - this.final - 1));
     const before = this.back.value;
     const aim = this.back.aim;
     this.back.value = this.options.still ? aim : before + Math.sign(aim - before) * Math.min(Math.abs(aim - before), step / 2.6);
@@ -349,6 +362,7 @@ export abstract class StoryScene {
 
     const from = Math.min(this.views.length - 2, Math.floor(this.place));
     const part = ease(Math.min(1, this.place - from));
+    const pulse = Math.sin(this.surge * Math.PI);
     // The finished head turns back to the view the story began with.
     const home = ease(this.back.value) * game;
     const turn = THREE.MathUtils.lerp(THREE.MathUtils.lerp(this.views[from][0], this.views[from + 1][0], part), this.views[0][0] + Math.round((this.views[from + 1][0] - this.views[0][0]) / (Math.PI * 2)) * Math.PI * 2, home) + this.extra;
@@ -366,7 +380,7 @@ export abstract class StoryScene {
       const on = THREE.MathUtils.smoothstep(this.arrival, [0.3, 0.45, 0, 0.1][at], [0.85, 1, 0.45, 0.6][at]);
       const swing = (at < 2 ? 0.28 : 0.42) * Math.sin(this.place * 1.35 + at * 1.7) + (at === 0 ? this.pointer.x * 0.25 : 0);
       light.position.set(x * Math.cos(swing) + z * Math.sin(swing), y, z * Math.cos(swing) - x * Math.sin(swing));
-      light.intensity = power * on;
+      light.intensity = power * on * (1 + pulse * (at < 2 ? 0.12 : 0.75));
     });
     this.scene.environmentIntensity = 0.42 * (0.12 + 0.88 * arrived);
     if (!this.options.still) this.life.update(this.clock, step, this.eyes, this.camera.position, this.pointer);
@@ -374,14 +388,14 @@ export abstract class StoryScene {
       const { uTime, uSize, uShow } = this.dust.material.uniforms;
       uTime.value = this.clock;
       uSize.value = 0.011 * this.canvas.clientHeight * this.ratio;
-      uShow.value = arrived;
+      uShow.value = arrived * (1 + pulse * 2.5);
+      uTime.value += this.surge * 26;
     }
     this.camera.lookAt(0, centre, 0);
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
 
-    const loss = Math.min(this.final, this.place);
-    const inAir = loss > 0.02 && loss < this.final && loss % 1 > 0.01;
+    const inAir = this.place > 0.02 && this.place < this.final + 2 && this.place % 1 > 0.01;
     const busy = moving || this.place !== this.aim || this.arrival < 1 || this.pointer.distanceTo(this.pointerAim) > 0.01 || this.clock < this.until || Math.abs(this.extraAim - this.extra) > 0.001;
     this.resting = !busy && !inAir;
     this.slow = lag > 0.045 && lag < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 1);

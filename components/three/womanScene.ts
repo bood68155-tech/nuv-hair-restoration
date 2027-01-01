@@ -51,7 +51,7 @@ const LOST = /* glsl */ `
 
 /** She does not go bald: the parting widens stop by stop. In the last scene the visitor fills it in. */
 export class WomanScene extends StoryScene {
-  protected readonly views: readonly [number, number, number][] = [[0.4, 0.02, 1], [0.3, 0.42, 0.88], [-0.12, 0.66, 0.78], [-0.42, 0.72, 0.8], [0.25, 0.78, 0.76], [0.08, 0.8, 0.84]];
+  protected readonly views: readonly [number, number, number][] = [[0.4, 0.02, 1], [0.3, 0.42, 0.88], [-0.12, 0.66, 0.78], [-0.42, 0.72, 0.8], [0.25, 0.78, 0.76], [0.08, 0.8, 0.84], [Math.PI * 2 + 0.4, 0.02, 0.94]];
   protected centre = 0.665;
   protected target: THREE.Mesh | null = null;
   private thin = { value: new THREE.Vector2(STOPS[0][0], 0) };
@@ -231,13 +231,15 @@ export class WomanScene extends StoryScene {
   protected update(step: number, game: number) {
     const loss = Math.min(LAST, this.place);
     const [width, share] = thinning(loss);
-    this.thin.value.set(width, share * (1 - this.back.value * smooth(game, 0.5, 1)));
+    this.thin.value.set(width, share * (1 - this.restored * smooth(game, 0.5, 1)));
     for (const hair of [this.hair, this.thinHair, this.sprouts]) {
       if (!hair) continue;
       const { uLoss, uGame, uTime } = hair.material.uniforms;
       uLoss.value = loss;
       uGame.value = game;
-      hair.material.uniforms.uBack.value = this.back.value * smooth(game, 0.5, 1);
+      hair.material.uniforms.uSurge.value = this.surge;
+      hair.material.uniforms.uLong.value = this.surge * 1.6;
+      hair.material.uniforms.uBack.value = this.restored * smooth(game, 0.5, 1);
       uTime.value = this.clock;
     }
     if (this.hair) this.hair.visible = this.place > 0 && this.place < LAST;
@@ -246,11 +248,12 @@ export class WomanScene extends StoryScene {
 
     // The locks fill in a little after the new hairs. Scrolling back to the story takes them away.
     const bytes = this.grown.image.data as Uint8Array;
-    const filled = this.share * game;
+    const risen = smooth(this.surge, 0.25, 0.8);
+    const filled = Math.max(this.share, risen) * game;
     let moving = Math.abs(filled - this.filled.value) > 0.004;
     this.filled.value = moving && !this.options.still ? mix(this.filled.value, filled, 1 - Math.exp(-step * 1.6)) : filled;
     this.now.forEach((value, at) => {
-      const aim = this.fill[at] * game;
+      const aim = Math.max(this.fill[at], risen) * game;
       if (Math.abs(aim - value) < 0.004) return;
       moving = true;
       this.now[at] = value + (aim - value) * (this.options.still ? 1 : 1 - Math.exp(-step * 2.2));

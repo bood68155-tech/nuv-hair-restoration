@@ -23,7 +23,7 @@ function left(point: ScalpPoint, type: HairType, noise: number) {
 /** He loses his hair strand by strand as the page scrolls, then the visitor plants it back. */
 export class ManScene extends StoryScene {
   // It keeps turning the same way, all the way round.
-  protected readonly views: readonly [number, number, number][] = [[0.42, 0.02, 1], [0.8, 0.34, 0.9], [0.45, 0.16, 0.8], [2.5, 0.6, 0.88], [ROUND + 0.6, 0.22, 0.94], [ROUND + 1.1, 0.16, 0.86], [ROUND + 0.42, 0.06, 1], [ROUND + 0.42, 0.66, 0.92]];
+  protected readonly views: readonly [number, number, number][] = [[0.42, 0.02, 1], [0.8, 0.34, 0.9], [0.45, 0.16, 0.8], [2.5, 0.6, 0.88], [ROUND + 0.6, 0.22, 0.94], [ROUND + 1.1, 0.16, 0.86], [ROUND + 0.42, 0.06, 1], [ROUND + 0.42, 0.66, 0.92], [ROUND * 2 + 0.42, 0.02, 0.94]];
   protected target: THREE.Mesh | null = null;
   private hair: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
   private long: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
@@ -202,14 +202,15 @@ export class ManScene extends StoryScene {
   }
 
   protected update(_: number, game: number) {
-    const back = this.back.value * THREE.MathUtils.smoothstep(game, 0.5, 1);
+    const back = this.restored * THREE.MathUtils.smoothstep(game, 0.5, 1);
     for (const hair of [this.hair, this.long]) {
       if (!hair) continue;
       const { uLoss, uGame, uTime, uUnder } = hair.material.uniforms;
       uLoss.value = Math.min(LAST, this.place);
       uGame.value = game;
       hair.material.uniforms.uBack.value = back;
-      hair.material.uniforms.uLong.value = this.spots.length ? 0.5 * (this.done / this.spots.length) + back * 0.8 : 0;
+      hair.material.uniforms.uLong.value = this.spots.length ? 0.5 * (this.done / this.spots.length) + Math.max(back * 0.8, this.surge * 1.5) : 0;
+      hair.material.uniforms.uSurge.value = this.surge;
       uTime.value = this.clock;
       uUnder.value = THREE.MathUtils.smoothstep(this.place, 0.04, 0.5);
     }
