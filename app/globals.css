@@ -1452,3 +1452,7 @@ html[data-seen] .journey {
 .journey-mark > svg {
   max-height: 34svh;
 }
+
+@media (min-width: 1024px) and (max-height: 779px) {
+  .journey-mark > svg { max-height: 25svh; }
+}

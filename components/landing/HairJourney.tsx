@@ -165,7 +165,7 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
 
         <div className={cn(WRAP, "relative flex h-full flex-col justify-end pb-6 pt-24 lg:pb-8")}>
           <div className="relative min-h-[16rem] lg:my-auto lg:min-h-[24rem] lg:w-[44%]">
-            <div inert={active !== 0} data-on={active === 0} className="journey-words absolute inset-x-0 bottom-0 max-lg:z-20 lg:-bottom-20">
+            <div inert={active !== 0} data-on={active === 0} className="journey-words absolute inset-x-0 bottom-0 max-lg:z-20 lg:[@media(min-height:780px)]:-bottom-20">
               <h1 className="journey-name journey-opening"><span><span className="sr-only">{site.hero.title}. </span>{j.opening}</span></h1>
               <p className="site-body mt-3 max-w-[40ch] text-cream/80 lg:mt-5">{site.hero.one}</p>
               <div className="site-label relative z-20 mt-5 lg:mt-8">
