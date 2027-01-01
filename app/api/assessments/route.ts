@@ -4,6 +4,7 @@ import { ApiException, handleRouteError, ok, parseWith, readJson } from "@/lib/a
 import { CASE_TYPES, recordSchemas } from "@/lib/clinicRecords";
 import { ensureClinicTools } from "@/lib/clinicSetup";
 import { getSql } from "@/lib/db";
+import { HAIR_TYPES } from "@/lib/hairTypes";
 import { angleSchema, jpegSchema } from "@/lib/photoUpload";
 import { NORWOOD_STAGES } from "@/types/clinic";
 
@@ -14,6 +15,7 @@ const schema = z.object({
   phone: z.string().trim().regex(/^\+?[0-9\s\-()]{7,20}$/),
   case_type: z.enum(CASE_TYPES),
   norwood: z.enum(NORWOOD_STAGES).nullable().default(null),
+  hair_type: z.enum(HAIR_TYPES).nullable().default(null),
   notes: z.string().trim().max(600).default(""),
   consent: z.literal(true),
   angles: z.array(angleSchema).max(5).default([]),
@@ -48,6 +50,7 @@ export async function POST(request: Request) {
       stage: "new",
       case_type: input.case_type,
       norwood: input.norwood,
+      hair_type: input.hair_type,
       value: 0,
       received_at: new Date().toISOString(),
       contacted_at: null,

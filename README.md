@@ -7,11 +7,39 @@ The public site uses the NUV Aesthetics design (staggered headlines, line-by-lin
 reveals, the opening focus picture, Lenis scrolling and the
 diagonal footer) in its own sage palette, with the NUV hat mark recoloured to match.
 
-## Public page
+## Public pages
+
+Every menu item is a page of its own, inside `app/(site)`. The layout there keeps the
+header, footer and booking form mounted, so a choice made on one page carries to the next.
+
+| Page | What it holds |
+| --- | --- |
+| `/` | Hero, intro, 3D hair types, index of the pages |
+| `/hair-types`, `/hair-types/[type]` | Eight hair types on a 3D head, and a page for each |
+| `/techniques`, `/results`, `/calculator`, `/about`, `/faq` | One subject each |
+| `/assessment`, `/care` | Photo assessment, aftercare and request tracking |
+
+### The 3D head
+
+`public/models` holds three compressed models: the same man bald and with hair, and a woman.
+Hair between "full" and "bare" is drawn strand by strand on the bald model.
 
 | Part | Where |
 | --- | --- |
-| Hero, intro, focus, approach, doctors, journey, FAQ, footer | `components/landing/HomeSections.tsx` |
+| List of types and their Norwood stage | `lib/hairTypes.ts` |
+| Arabic and English text for each type | `lib/hairTypesCopy.ts` |
+| Where each type has lost its hair, and where grafts go | `lib/hairField.ts` |
+| Strands, scene, and the frame that loads them | `components/three/` |
+| Still pictures for cards and for browsers without WebGL | `public/images/hair-types` |
+
+The type a visitor picks in the photo assessment is saved with the request (`hair_type`)
+and shown in the Leads tab.
+
+## Parts
+
+| Part | Where |
+| --- | --- |
+| Hero, intro, approach, doctors, journey, FAQ, footer | `components/landing/HomeSections.tsx` |
 | Packages from the database | `components/landing/TechniquesSection.tsx` |
 | Before/after photo with its credit, guide per stage | `components/landing/ResultsSection.tsx` |
 | Lettering, hat drawing, opening, column lines | `components/landing/Brand.tsx` |

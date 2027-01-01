@@ -7,14 +7,15 @@ import { fileURLToPath } from "node:url";
 const projectRoot = path.dirname(fileURLToPath(import.meta.url));
 
 // Next.js puts small inline scripts in every page, so scripts keep 'unsafe-inline';
-// everything else is limited to this site and the two photo sources.
+// everything else is limited to this site and the two photo sources. The 3D head unpacks
+// its models with a small WebAssembly decoder and reads their textures from blob: URLs.
 const contentSecurityPolicy = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self'${process.env.NODE_ENV === "development" ? " ws:" : ""}`,
+  `connect-src 'self' blob:${process.env.NODE_ENV === "development" ? " ws:" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -30,7 +31,10 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  headers: async () => [{ source: "/:path*", headers: securityHeaders }],
+  headers: async () => [
+    { source: "/:path*", headers: securityHeaders },
+    { source: "/models/:path*", headers: [{ key: "Cache-Control", value: "public, max-age=2592000, stale-while-revalidate=86400" }] },
+  ],
   poweredByHeader: false,
   turbopack: { root: projectRoot },
   // The guarded demo-data route reads the checked-in SQL files at runtime.

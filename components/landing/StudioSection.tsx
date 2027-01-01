@@ -47,9 +47,9 @@ export function StudioSection({ d, lang }: { d: Dictionary; lang: Lang }) {
 
   return (
     <section id="calculator" className="bg-ink text-cream">
-      <div className={`${WRAP} py-20 md:py-28`}>
+      <div className={`${WRAP} pb-20 pt-32 md:pb-28 md:pt-40`}>
         <div className="grid gap-4 lg:grid-cols-12 lg:gap-5">
-          <RiseText className="site-heading lg:col-span-5" text={t.studioTitle} />
+          <RiseText as="h1" className="site-heading lg:col-span-5" text={t.studioTitle} />
           <p className="site-body max-w-[46ch] text-cream/80 lg:col-span-4 lg:col-start-8">{t.studioBody}</p>
         </div>
 

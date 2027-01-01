@@ -2,15 +2,12 @@ import type { Metadata } from "next";
 import { RiseText } from "@/components/landing/Pieces";
 import { WRAP } from "@/lib/wrap";
 import { RecoveryTracker } from "@/components/landing/RecoveryTracker";
-import { SiteShell } from "@/components/landing/SiteShell";
 import { TrackRequest } from "@/components/landing/TrackRequest";
 import { cn } from "@/lib/cn";
 import { getDictionary } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
 import { getLang } from "@/lib/lang";
 import { loadPublicPage } from "@/lib/publicPage";
-
-export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = landing[await getLang()];
@@ -19,12 +16,12 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** For people who already booked or had their session: where they are, what to do, and their request. */
 export default async function CarePage() {
-  const { lang, packages, doctors, now } = await loadPublicPage();
+  const { lang, now } = await loadPublicPage();
   const d = getDictionary(lang);
   const t = landing[lang].care;
   const plan = d.admin.docPage.postOp;
   return (
-    <SiteShell inner lang={lang} packages={packages} doctors={doctors} today={now.date}>
+    <>
       <section className={cn(WRAP, "pb-24 pt-36 md:pb-32 md:pt-44")}>
         <div className="grid gap-6 lg:grid-cols-12 lg:gap-5">
           <RiseText as="h1" className="site-heading max-w-[18ch] lg:col-span-5" text={t.title} />
@@ -50,6 +47,6 @@ export default async function CarePage() {
         </div>
       </section>
       <TrackRequest d={d} lang={lang} />
-    </SiteShell>
+    </>
   );
 }

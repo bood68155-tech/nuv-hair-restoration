@@ -80,15 +80,26 @@ try {
     homeAr.text.includes('dir="rtl"') && homeAr.text.includes("نوف لزراعة الشعر"),
   );
   check("Home: language switch in both languages", home.text.includes("عربي") && homeAr.text.includes(">EN<"));
-  check("Home: sections present", ["about", "techniques", "calculator", "scene", "results", "faq", "assessment"].every((id) => home.text.includes(`id="${id}"`)));
+  check("Home: hair types and page index present", home.text.includes('id="hair-types"') && ["/hair-types", "/techniques", "/results", "/calculator", "/about", "/assessment", "/faq"].every((href) => home.text.includes(`href="${href}"`)));
+  const pages = {};
+  for (const [name, mark] of [["hair-types", "Receding temples"], ["techniques", 'id="techniques"'], ["results", 'id="results"'], ["calculator", 'id="calculator"'], ["about", 'id="team"'], ["faq", 'id="faq"']]) {
+    pages[name] = await call(`/${name}`);
+    check(`GET /${name} → 200 with its section`, pages[name].res.status === 200 && pages[name].text.includes(mark), pages[name].res.status);
+  }
+  const types = ["full", "shedding", "temples", "crown", "bald", "extensive", "bare", "women"];
+  const typePages = await Promise.all(types.map((type) => call(`/hair-types/${type}`)));
+  check("GET /hair-types/[type] → 200 for all eight", typePages.every((page) => page.res.status === 200));
+  check("GET /hair-types/unknown → designed 404", (await call("/hair-types/unknown")).text.includes("This page is not here."));
+  const models = await Promise.all(["bald", "hair", "woman"].map((name) => fetch(`${BASE}/models/head-${name}.glb`)));
+  check("3D head models → 200", models.every((file) => file.status === 200));
   const care = await call("/care");
   const form = await call("/assessment?case=repair");
   check("GET /care and /assessment → 200", care.res.status === 200 && care.text.includes('id="track"') && form.res.status === 200 && form.text.includes('name="phone"'));
   const lost = await call("/no-such-page");
   check("Unknown page → designed 404", lost.res.status === 404 && lost.text.includes("This page is not here."));
-  check("Home: real photos in place", ["18215475", "21810006", "27138343", "38068749"].every((id) => home.text.includes(`pexels-photo-${id}`)));
-  check("Home: before/after photo credited", home.text.includes("Akaciamedical") && home.text.includes("CC BY-SA 4.0"));
-  check("Home: package data from DB", home.text.includes("DHI Sapphire") && home.text.includes("FUE Micro") && home.text.includes("PRP Boost"));
+  check("Home: real photos in place", home.text.includes("pexels-photo-18215475") && ["21810006", "27138343", "38068749"].every((id) => pages.techniques.text.includes(`pexels-photo-${id}`)));
+  check("Results: before/after photo credited", pages.results.text.includes("Akaciamedical") && pages.results.text.includes("CC BY-SA 4.0"));
+  check("Techniques: package data from DB", pages.techniques.text.includes("DHI Sapphire") && pages.techniques.text.includes("FUE Micro") && pages.techniques.text.includes("PRP Boost"));
   const img = await fetch(`${BASE}/images/hero-portrait.png`);
   check("GET /images/hero-portrait.png → 200 image", img.status === 200 && (img.headers.get("content-type") ?? "").startsWith("image/"));
 
@@ -127,7 +138,7 @@ try {
   /* ------------------------- Photo assessment + leads ----------------------- */
   const json = (method, body) => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const pixel = "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AKp//2Q==";
-  const request = { name: "اختبار التقييم", phone: "+966500009999", case_type: "repair", norwood: "NW4", consent: true, angles: ["front", "top"], photos: [{ angle: "front", image: pixel }] };
+  const request = { name: "اختبار التقييم", phone: "+966500009999", case_type: "repair", norwood: "NW4", hair_type: "crown", consent: true, angles: ["front", "top"], photos: [{ angle: "front", image: pixel }] };
   const noConsent = await call("/api/assessments", json("POST", { ...request, consent: false }));
   check("POST /api/assessments without consent → 422", noConsent.res.status === 422, noConsent.res.status);
   const notJpeg = await call("/api/assessments", json("POST", { ...request, photos: [{ angle: "front", image: "PHNjcmlwdD4=" }] }));
@@ -135,7 +146,7 @@ try {
   const sent = await call("/api/assessments", json("POST", request));
   check("POST /api/assessments → 201, the open demo keeps no photo", sent.res.status === 201 && sent.body?.photos_saved === 0, `${sent.res.status} ${JSON.stringify(sent.body)}`);
   const newLead = (await call("/api/workspace")).body?.lead?.find((row) => row.data.name === request.name);
-  check("The request is a new lead with two angles", newLead?.data.stage === "new" && newLead?.data.source === "website" && newLead?.data.photos === 2, JSON.stringify(newLead?.data));
+  check("The request is a new lead with two angles", newLead?.data.stage === "new" && newLead?.data.source === "website" && newLead?.data.photos === 2 && newLead?.data.hair_type === "crown", JSON.stringify(newLead?.data));
   if (newLead) {
     const badStage = await call("/api/workspace", json("PATCH", { id: newLead.id, data: { stage: "maybe" } }));
     check("PATCH lead with an unknown stage → 422", badStage.res.status === 422, badStage.res.status);

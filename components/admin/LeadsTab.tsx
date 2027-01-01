@@ -9,6 +9,8 @@ import { CASE_TYPES, LEAD_SOURCES, LEAD_STAGES, leadNeedsAction, type ClinicReco
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber, formatUsd } from "@/lib/format";
 import { growthCopy } from "@/lib/growthCopy";
+import { HAIR_TYPE_STAGE, HAIR_TYPES, type HairType } from "@/lib/hairTypes";
+import { hairTypesCopy } from "@/lib/hairTypesCopy";
 import type { Lang } from "@/lib/i18n";
 import { toolsCopy } from "@/lib/toolsCopy";
 import { NORWOOD_STAGES, type NorwoodStage } from "@/types/clinic";
@@ -50,7 +52,8 @@ export function LeadsTab({ lang, today, tools, api, locked, reload }: ToolProps 
   const t = g.leads;
   const [now, setNow] = useState(() => Date.now());
   const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState({ name: "", phone: "", source: "whatsapp" as Lead["source"], case_type: "first" as Lead["case_type"], norwood: "" as NorwoodStage | "", value: 0 });
+  const [draft, setDraft] = useState({ name: "", phone: "", source: "whatsapp" as Lead["source"], case_type: "first" as Lead["case_type"], norwood: "" as NorwoodStage | "", hair_type: "" as HairType | "", value: 0 });
+  const types = hairTypesCopy[lang];
   const [photosOf, setPhotosOf] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
@@ -81,11 +84,11 @@ export function LeadsTab({ lang, today, tools, api, locked, reload }: ToolProps 
 
   async function add() {
     const id = await api.create("lead", {
-      ...draft, norwood: draft.norwood || null, stage: "new", received_at: new Date().toISOString(), contacted_at: null, next_date: null, photos: 0, notes: "",
+      ...draft, norwood: draft.norwood || null, hair_type: draft.hair_type || null, stage: "new", received_at: new Date().toISOString(), contacted_at: null, next_date: null, photos: 0, notes: "",
     }, null, null);
     if (!id) return;
     setAdding(false);
-    setDraft({ ...draft, name: "", phone: "", norwood: "", value: 0 });
+    setDraft({ ...draft, name: "", phone: "", norwood: "", hair_type: "", value: 0 });
   }
 
   async function convert(record: ClinicRecord<"lead">) {
@@ -123,7 +126,7 @@ export function LeadsTab({ lang, today, tools, api, locked, reload }: ToolProps 
           <h3 className="text-base font-medium leading-snug"><bdi>{lead.name}</bdi></h3>
           <button type="button" aria-label={`${all.remove}: ${lead.name}`} onClick={() => { if (window.confirm(all.removeAsk)) api.remove(record); }} className="-me-1.5 -mt-1.5 grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted hover:text-danger"><Trash2 size={14} /></button>
         </div>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted">{t.cases[lead.case_type]}{lead.norwood ? <> · <Ltr>{lead.norwood}</Ltr></> : null} · {t.sources[lead.source]}{lead.value > 0 ? <> · <Ltr>{formatUsd(lead.value)}</Ltr></> : null}</p>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">{t.cases[lead.case_type]}{lead.hair_type ? <> · {types.types[lead.hair_type].name}</> : null}{lead.norwood ? <> · <Ltr>{lead.norwood}</Ltr></> : null} · {t.sources[lead.source]}{lead.value > 0 ? <> · <Ltr>{formatUsd(lead.value)}</Ltr></> : null}</p>
         <p className={cn("mt-3 text-xs", lead.stage === "new" && waiting >= 24 ? "text-danger" : lead.stage === "new" ? "text-warning" : "text-muted")}>
           {lead.contacted_at ? t.answered(hoursBetween(lead.received_at, Date.parse(lead.contacted_at))) : isOpen ? t.waiting(waiting) : formatDate(lead.received_at, lang)}
         </p>
@@ -176,6 +179,7 @@ export function LeadsTab({ lang, today, tools, api, locked, reload }: ToolProps 
           <label className="text-xs text-muted">{t.phone}<input required type="tel" dir="ltr" pattern="\+?[0-9\s\-\(\)]{7,20}" value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} className="field mt-1.5 text-start" /></label>
           <label className="text-xs text-muted">{t.source}<select value={draft.source} onChange={(event) => setDraft({ ...draft, source: event.target.value as Lead["source"] })} className="field mt-1.5">{LEAD_SOURCES.map((item) => <option key={item} value={item}>{t.sources[item]}</option>)}</select></label>
           <label className="text-xs text-muted">{t.caseType}<select value={draft.case_type} onChange={(event) => setDraft({ ...draft, case_type: event.target.value as Lead["case_type"] })} className="field mt-1.5">{CASE_TYPES.map((item) => <option key={item} value={item}>{t.cases[item]}</option>)}</select></label>
+          <label className="text-xs text-muted">{types.field}<select value={draft.hair_type} onChange={(event) => { const next = event.target.value as HairType | ""; setDraft({ ...draft, hair_type: next, norwood: (next && HAIR_TYPE_STAGE[next]) || "" }); }} className="field mt-1.5"><option value="">{t.unknown}</option>{HAIR_TYPES.map((item) => <option key={item} value={item}>{types.types[item].name}</option>)}</select></label>
           <label className="text-xs text-muted">{t.norwood}<select value={draft.norwood} onChange={(event) => setDraft({ ...draft, norwood: event.target.value as NorwoodStage | "" })} className="field mt-1.5"><option value="">{t.unknown}</option>{NORWOOD_STAGES.map((item) => <option key={item}>{item}</option>)}</select></label>
           <NumberField id="lead-value" label={t.value} value={draft.value} max={1_000_000} onChange={(value) => setDraft({ ...draft, value })} />
           <button type="submit" className="btn btn-dark btn-sm justify-self-start" disabled={api.state === "saving"}>{all.add}</button>
