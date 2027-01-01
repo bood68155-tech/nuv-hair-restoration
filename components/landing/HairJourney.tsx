@@ -56,6 +56,7 @@ export function HairJourney({ lang }: { lang: Lang }) {
       let place = placeAt(Math.max(0, Math.min(1, -top / Math.max(1, height - box.clientHeight))));
       if (still) place = Math.round(place);
       setActive(Math.floor(place + 0.4));
+      box.style.setProperty("--place", String(place / (STOPS - 1)));
       scene.current?.setPlace(place, box.clientWidth < 1024 ? 0 : lang === "ar" ? -1 : 1);
     };
     const request = () => {
@@ -118,16 +119,20 @@ export function HairJourney({ lang }: { lang: Lang }) {
     scene.current?.plant((event.clientX - box.left) / box.width, (event.clientY - box.top) / box.height);
   }
 
-  const words = (on: boolean) => ({ inert: !on, "data-on": on, className: "journey-words absolute inset-x-0 bottom-0 lg:bottom-auto lg:top-0" });
+  const words = (on: boolean) => ({ inert: !on, "data-on": on, className: "journey-words absolute inset-x-0 bottom-0 max-lg:z-20 lg:bottom-auto lg:top-0" });
 
   return (
     <section id="journey" ref={track} aria-label={j.label} className="relative bg-sand" style={{ height: `${STOPS * 85 + 100}svh` }}>
       <div ref={room} className="sticky top-0 h-svh overflow-hidden">
+        {/* A consultation room in the site's colours, rendered for this page. It drifts as the head turns. */}
+        <div aria-hidden className="journey-room">
+          <Image src="/images/clinic-room.webp" alt="" fill priority sizes="115vw" className="object-cover" />
+        </div>
         <div className={cn("absolute inset-x-5 bottom-[42svh] top-20 transition-opacity duration-700 lg:bottom-32 lg:end-[6vw] lg:start-auto lg:top-24 lg:w-[42vw]", live && "opacity-0")}>
           <Image src={hairTypeImage(STAGES[Math.min(active, STAGES.length - 1)])} alt="" fill priority sizes="(min-width: 1024px) 42vw, 90vw" className="head-fade object-contain object-bottom" />
         </div>
 
-        <div className={cn(WRAP, "relative flex h-full flex-col justify-end pb-6 pt-24 lg:pb-10")}>
+        <div className={cn(WRAP, "journey-copy relative flex h-full flex-col justify-end pb-6 pt-24 lg:pb-10")}>
           <div className="relative min-h-[16rem] lg:my-auto lg:min-h-[24rem] lg:w-[44%]">
             {STAGES.map((type, index) => (
               <article key={type} {...words(index === active)}>
@@ -171,6 +176,7 @@ export function HairJourney({ lang }: { lang: Lang }) {
 
         {/* Above the words, so falling hair drifts across them. Only the planting takes the pointer. */}
         {failed ? null : <canvas ref={canvas} aria-hidden className={cn("journey-canvas pointer-events-none absolute inset-0 z-10 h-full w-full transition-opacity duration-1000", live ? "opacity-100" : "opacity-0")} />}
+        <div aria-hidden className="journey-floor" />
         <div onPointerDown={plant} onPointerMove={plant} className={cn("absolute inset-0 z-[11]", playing ? "journey-play" : "pointer-events-none")} />
       </div>
     </section>

@@ -22,7 +22,8 @@ header, footer and booking form mounted, so a choice made on one page carries to
 
 ### The 3D head
 
-`public/models` holds three compressed models: the same man bald and with hair, and a woman.
+`public/models` holds the man (`head-bald`), his full hair as a separate piece (`head-hair`) and a woman.
+The consultation room behind the journey is `public/images/clinic-room.webp`, rendered for this site.
 Hair between "full" and "bare" is drawn strand by strand on the bald model.
 
 | Part | Where |

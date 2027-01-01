@@ -15,7 +15,7 @@ const FULL_GRAFTS = 3900;
 
 /** Camera for each stage and for the planting at the end: [turn, height]. It keeps turning the same way. */
 const ROUND = Math.PI * 2;
-const VIEWS: [number, number][] = [[0.5, 0.1], [0.95, 0.55], [0.5, 0.26], [2.5, 0.66], [ROUND + 0.7, 0.34], [ROUND + 1.15, 0.24], [ROUND + 0.5, 0.14], [ROUND + 0.42, 0.72]];
+const VIEWS: [number, number][] = [[0.42, 0.02], [0.8, 0.34], [0.45, 0.16], [2.5, 0.6], [ROUND + 0.6, 0.22], [ROUND + 1.1, 0.16], [ROUND + 0.42, 0.06], [ROUND + 0.42, 0.66]];
 
 const VERTEX = /* glsl */ `
   attribute vec3 root;
@@ -23,11 +23,12 @@ const VERTEX = /* glsl */ `
   attribute vec3 comb;
   attribute vec4 traits; // length, random, tone, lift
   attribute vec4 fate;   // when it falls, drift to the side, drift in depth, spin
-  attribute vec2 second; // stays as donor hair, moment it was planted
+  attribute vec2 second; // 1: stays as donor hair, -1: seen only while falling; then the moment it was planted
   uniform float uLoss;
   uniform float uGame;
   uniform float uTime;
   uniform float uWidth;
+  uniform float uUnder;  // 0 while his own long hair still covers the short strands
   varying float vAlong;
   varying float vTone;
   varying float vGraft;
@@ -45,7 +46,7 @@ const VERTEX = /* glsl */ `
     vec3 up2 = up;
     vec3 comb2 = comb;
     vec3 shift = vec3(0.0);
-    float grown = 1.0;
+    float grown = second.x < -0.5 ? 0.0 : uUnder;
     vGraft = 0.0;
     if (fall >= 1.0) {
       // Gone. In the last scene donor hair returns, and planted hair grows.
@@ -62,7 +63,7 @@ const VERTEX = /* glsl */ `
       float sway = sin(uTime * 1.1 + traits.y * 40.0) * 0.035;
       shift = up * 0.09 * sin(min(1.0, fall * 2.2) * 1.5708)
         + vec3((fate.y * 0.62 + sway) * fall, 0.05 * fall - 1.15 * fall * fall, (fate.z * 0.4 + sway) * fall);
-      grown = 1.0 + 0.35 * smoothstep(0.0, 0.3, fall);
+      grown = (second.x < -0.5 ? 1.0 : uUnder) + 0.35 * smoothstep(0.0, 0.3, fall);
       grown *= 1.0 - smoothstep(0.9, 1.0, fall);
     }
 
@@ -107,6 +108,9 @@ export class JourneyScene {
   private second: THREE.InstancedBufferAttribute | null = null;
   private spots: { at: number; x: number; y: number; z: number }[] = [];
   private planted = 0;
+  private long: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial> | null = null;
+  private wig: THREE.Group | null = null;
+  private gone = { value: 0 };
   private scalp: THREE.Mesh | null = null;
   private shades: Float32Array[] = [];
   private shadeStep = -1;
@@ -129,13 +133,16 @@ export class JourneyScene {
     this.renderer.toneMappingExposure = 0.95;
     const room = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = room.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.68;
+    this.scene.environmentIntensity = 0.8;
     room.dispose();
-    const key = new THREE.DirectionalLight("#fff3e6", 1.5);
+    const key = new THREE.DirectionalLight("#fff3e6", 1.25);
     key.position.set(1.2, 2.2, 1.8);
     const rim = new THREE.DirectionalLight("#e6e9ff", 1.1);
     rim.position.set(-2, 1.4, -1.4);
-    this.camera.add(key, rim);
+    // A soft light beside the camera opens the eyes and keeps the face friendly.
+    const fill = new THREE.DirectionalLight("#fff8f0", 0.7);
+    fill.position.set(-0.7, 0.15, 2);
+    this.camera.add(key, rim, fill);
     this.scene.add(this.camera);
     canvas.addEventListener("webglcontextlost", this.lost);
   }
@@ -146,18 +153,25 @@ export class JourneyScene {
   };
 
   async start() {
-    const { scene: root } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync("/models/head-bald.glb");
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const [{ scene: root }, { scene: wig }] = await Promise.all([loader.loadAsync("/models/head-bald.glb"), loader.loadAsync("/models/head-hair.glb")]);
     if (this.dead) return;
     root.updateMatrixWorld(true);
     root.traverse((item) => {
       if (!(item instanceof THREE.Mesh)) return;
       const material = item.material as THREE.MeshStandardMaterial;
-      material.roughness = 0.58;
+      material.roughness = item.name === "shirt" || item.name === "collar" ? 0.92 : 0.56;
       material.metalness = 0;
       if (material.map) material.map.anisotropy = 4;
       if (item.name === "scalp") this.prepare(item, material);
     });
     this.scene.add(root);
+    wig.updateMatrixWorld(true);
+    wig.traverse((item) => {
+      if (item instanceof THREE.Mesh) this.wear(item);
+    });
+    this.wig = wig;
+    this.scene.add(wig);
     this.wake();
     this.options.onReady();
   }
@@ -214,17 +228,65 @@ export class JourneyScene {
     this.second = new THREE.InstancedBufferAttribute(second, 2);
     this.second.setUsage(THREE.DynamicDrawUsage);
     shape.setAttribute("second", this.second);
-    const old = strands.mesh.material;
-    const look = new THREE.ShaderMaterial({
+    strands.mesh.material.dispose();
+    this.hair = new THREE.Mesh(shape, this.look(strands));
+    this.hair.frustumCulled = false;
+    this.scene.add(this.hair);
+  }
+
+  /** His own hair: it thins out from the top while long strands lift off its surface. */
+  private wear(mesh: THREE.Mesh) {
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    material.roughness = 0.6;
+    material.metalness = 0;
+    material.color.setRGB(1.14, 0.98, 0.84);
+    if (material.map) material.map.anisotropy = 4;
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uGone = this.gone;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.0)).xyz;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform float uGone;")
+        .replace("#include <map_fragment>", `
+          if (uGone > 0.001) {
+            // Long thin gaps, so it opens in locks and not in dots.
+            vec3 cell = floor(vSpot * vec3(210.0, 34.0, 210.0));
+            float lock = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            if (clamp((1.0 - vSpot.y) / 0.62, 0.0, 1.0) * 0.45 + lock * 0.55 < uGone) discard;
+          }
+          #include <map_fragment>`);
+    };
+    material.customProgramCacheKey = () => "journey-hair";
+
+    const strands = new HairStrands(mesh, Math.round(this.options.strands / 9));
+    const shape = strands.mesh.geometry;
+    const roots = shape.attributes.root;
+    const traits = shape.attributes.traits as THREE.InstancedBufferAttribute;
+    const random = seeded(91);
+    const fate = new Float32Array(strands.roots.length * 4);
+    const second = new Float32Array(strands.roots.length * 2);
+    strands.roots.forEach((_, at) => {
+      const low = Math.min(1, Math.max(0, (1 - roots.getY(at)) / 0.62));
+      fate.set([0.01 + (low * 0.45 + random() * 0.55) * 0.46, random() * 2 - 1, random() * 2 - 1, 1 + random() * 3], at * 4);
+      second.set([-1, -1], at * 2);
+      traits.setX(at, 0.07 + random() * 0.07);
+    });
+    shape.setAttribute("fate", new THREE.InstancedBufferAttribute(fate, 4));
+    shape.setAttribute("second", new THREE.InstancedBufferAttribute(second, 2));
+    strands.mesh.material.dispose();
+    this.long = new THREE.Mesh(shape, this.look(strands));
+    this.long.frustumCulled = false;
+    this.scene.add(this.long);
+  }
+
+  private look(strands: HairStrands) {
+    return new THREE.ShaderMaterial({
       vertexShader: VERTEX,
       fragmentShader: STRAND_FRAGMENT,
       side: THREE.DoubleSide,
-      uniforms: { ...old.uniforms, uLoss: { value: 0 }, uGame: { value: 0 }, uTime: { value: 0 } },
+      uniforms: { ...strands.mesh.material.uniforms, uWidth: { value: 0.00125 * Math.sqrt(46000 / this.options.strands) }, uLoss: { value: 0 }, uGame: { value: 0 }, uTime: { value: 0 }, uUnder: { value: 1 } },
     });
-    old.dispose();
-    this.hair = new THREE.Mesh(shape, look);
-    this.hair.frustumCulled = false;
-    this.scene.add(this.hair);
   }
 
   /** Where the page is in the story: 0 is the full head, 6 the bare one, 7 the planting. */
@@ -289,7 +351,7 @@ export class JourneyScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
-    this.camera.setViewOffset(width, height, this.side * width * -0.16, this.side === 0 ? height * 0.17 : height * 0.01, width, height);
+    this.camera.setViewOffset(width, height, this.side * width * -0.16, this.side === 0 ? height * 0.17 : height * 0.045, width, height);
     this.wake();
   }
 
@@ -313,19 +375,24 @@ export class JourneyScene {
 
     const loss = Math.min(LAST, this.place);
     const game = ease(Math.min(1, Math.max(0, this.place - LAST)));
-    if (this.hair) {
-      const { uLoss, uGame, uTime } = this.hair.material.uniforms;
+    for (const hair of [this.hair, this.long]) {
+      if (!hair) continue;
+      const { uLoss, uGame, uTime, uUnder } = hair.material.uniforms;
       uLoss.value = loss;
       uGame.value = game;
       uTime.value = this.clock;
-      this.shade();
+      uUnder.value = THREE.MathUtils.smoothstep(this.place, 0.04, 0.5);
     }
+    if (this.hair) this.shade();
+    this.gone.value = this.place / 0.48;
+    if (this.wig) this.wig.visible = this.place < 0.48;
+    if (this.long) this.long.visible = this.place > 0 && this.place < 1;
 
     const from = Math.min(VIEWS.length - 2, Math.floor(this.place));
     const part = ease(Math.min(1, this.place - from));
     const turn = THREE.MathUtils.lerp(VIEWS[from][0], VIEWS[from + 1][0], part) + this.extra;
     const height = THREE.MathUtils.lerp(VIEWS[from][1], VIEWS[from + 1][1], part);
-    const distance = 1.78 * Math.max(this.side === 0 ? 1.62 : 1.2, 0.95 / this.camera.aspect) * (1 - game * 0.08);
+    const distance = 1.78 * Math.max(this.side === 0 ? 1.72 : 1.42, 0.95 / this.camera.aspect) * (1 - game * 0.08);
     const centre = 0.645 + Math.max(0, height) * 0.07;
     this.camera.position.set(Math.sin(turn) * Math.cos(height) * distance, centre + Math.sin(height) * distance, Math.cos(turn) * Math.cos(height) * distance);
     this.camera.lookAt(0, centre, 0);

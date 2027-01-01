@@ -1333,8 +1333,24 @@ html[data-seen] .hero {
 }
 
 /* Hair journey: names in large type, hair drifting over them, planting at the end. */
-.journey-canvas {
-  mask-image: linear-gradient(#000 66%, transparent 90%);
+.journey-room {
+  position: absolute;
+  inset: 0 -7%;
+  /* The mirror in the picture hangs behind the head: on the left in Arabic, on the right in English. */
+  transform: translateX(calc((var(--place, 0) - 0.5) * 5%));
+}
+
+[dir="ltr"] .journey-room img {
+  transform: scaleX(-1);
+}
+
+/* Room and figure both sink into the page colour, where the stage names stand. */
+.journey-floor {
+  position: absolute;
+  inset: 0;
+  z-index: 12;
+  pointer-events: none;
+  background: linear-gradient(transparent 66%, var(--color-sand) 88%);
 }
 
 .journey-play {
@@ -1344,7 +1360,9 @@ html[data-seen] .hero {
 }
 
 @media (max-width: 1023px) {
-  .journey-canvas { mask-image: linear-gradient(#000 42%, transparent 62%); }
+  .journey-room { inset: 0 0 36%; transform: none; }
+  .journey-room img { object-position: 33% 50%; }
+  .journey-floor { background: linear-gradient(transparent 40%, var(--color-sand) 60%); }
 }
 
 .site .journey-name {
