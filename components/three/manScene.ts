@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { addEyes, addSpot } from "@/components/three/eyes";
 import { StoryScene } from "@/components/three/story";
 import { HairStrands } from "@/components/three/strands";
 import { flatten, hairLeft, insideHairline, type ScalpPoint } from "@/lib/hairField";
@@ -22,7 +23,7 @@ function left(point: ScalpPoint, type: HairType, noise: number) {
 /** He loses his hair strand by strand as the page scrolls, then the visitor plants it back. */
 export class ManScene extends StoryScene {
   // It keeps turning the same way, all the way round.
-  protected readonly views: readonly [number, number][] = [[0.42, 0.02], [0.8, 0.34], [0.45, 0.16], [2.5, 0.6], [ROUND + 0.6, 0.22], [ROUND + 1.1, 0.16], [ROUND + 0.42, 0.06], [ROUND + 0.42, 0.66]];
+  protected readonly views: readonly [number, number, number][] = [[0.42, 0.02, 1], [0.8, 0.34, 0.9], [0.45, 0.16, 0.8], [2.5, 0.6, 0.88], [ROUND + 0.6, 0.22, 0.94], [ROUND + 1.1, 0.16, 0.86], [ROUND + 0.42, 0.06, 1], [ROUND + 0.42, 0.66, 0.92]];
   protected target: THREE.Mesh | null = null;
   private hair: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
   private long: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
@@ -52,6 +53,11 @@ export class ManScene extends StoryScene {
         material.bumpMap = material.map;
         material.bumpScale = 0.5;
         this.sharpen(material, "detail-skin.webp");
+        material.onBeforeCompile = (shader) => {
+          addSpot(shader);
+          addEyes(shader, "man", this.eyes);
+        };
+        material.customProgramCacheKey = () => "journey-face";
       }
       if (item.name === "scalp") this.prepare(item, material);
     });
@@ -103,7 +109,7 @@ export class ManScene extends StoryScene {
       let stage = JOURNEY.findIndex((type) => root.random >= left(root.point, type, root.noise));
       if (stage < 0) stage = LAST;
       const turn = 0.65 * random() + 0.35 * Math.min(1, Math.max(0, (1.1 - root.point.v) / 2.6));
-      fate[at * 4] = stage === 0 ? -9 : stage - 1 + turn * 0.56;
+      fate[at * 4] = stage === 0 ? -9 : stage - 1 + turn * 0.4;
       fate[at * 4 + 1] = random() * 2 - 1;
       fate[at * 4 + 2] = random() * 2 - 1;
       fate[at * 4 + 3] = 3 + random() * 9;
@@ -156,7 +162,7 @@ export class ManScene extends StoryScene {
     const second = new Float32Array(strands.roots.length * 2);
     strands.roots.forEach((_, at) => {
       const low = Math.min(1, Math.max(0, (1 - roots.getY(at)) / 0.62));
-      fate.set([0.01 + (low * 0.45 + random() * 0.55) * 0.46, random() * 2 - 1, random() * 2 - 1, 1 + random() * 3], at * 4);
+      fate.set([0.01 + (low * 0.45 + random() * 0.55) * 0.36, random() * 2 - 1, random() * 2 - 1, 1 + random() * 3], at * 4);
       second.set([-1, -1], at * 2);
       traits.setX(at, 0.07 + random() * 0.07);
     });

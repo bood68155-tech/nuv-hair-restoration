@@ -1296,7 +1296,8 @@ html[data-seen] .journey {
   position: absolute;
   inset: 0 -7%;
   /* The mirror in the picture hangs behind the head: on the left in Arabic, on the right in English. */
-  transform: translateX(calc((var(--place, 0) - 0.5) * 5%));
+  transform: translateX(calc((var(--place, 0) - 0.5) * 5%)) scale(calc(1.02 + var(--place, 0) * 0.14));
+  transition: transform 1.1s var(--ease-out-expo);
 }
 
 [dir="ltr"] .journey-room img {

@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { EyeLife, eyeUniforms } from "@/components/three/eyes";
 import { STRAND_FRAGMENT, type HairStrands } from "@/components/three/strands";
 
 const VERTEX = /* glsl */ `
@@ -31,7 +32,7 @@ const VERTEX = /* glsl */ `
   }
 
   void main() {
-    float fall = clamp((uLoss - fate.x) / 0.42, 0.0, 1.0);
+    float fall = clamp((uLoss - fate.x) / 0.6, 0.0, 1.0);
     vec3 up2 = up;
     vec3 comb2 = comb;
     vec3 shift = vec3(0.0);
@@ -53,9 +54,12 @@ const VERTEX = /* glsl */ `
       float angle = fate.w * fall;
       up2 = spin(up, axis, angle);
       comb2 = spin(comb, axis, angle);
-      float sway = sin(uTime * 1.1 + traits.y * 40.0) * 0.035;
-      shift = up * 0.09 * sin(min(1.0, fall * 2.2) * 1.5708)
-        + vec3((fate.y * 0.62 + sway) * fall, 0.05 * fall - 1.15 * fall * fall, (fate.z * 0.4 + sway) * fall);
+      // It hangs in the air for a moment, circles slowly and sinks like a feather.
+      float round = traits.y * 6.2832 + fall * (2.2 + traits.y * 2.6);
+      float sway = sin(uTime * 0.8 + traits.y * 40.0) * 0.03;
+      float drift = fall * fall * (3.0 - 2.0 * fall);
+      shift = up * 0.13 * sin(min(1.0, fall * 1.7) * 1.5708)
+        + vec3(fate.y * 0.66 * drift + (sin(round) * 0.075 + sway) * fall, 0.07 * sin(fall * 3.1416) - 1.1 * pow(fall, 2.3), fate.z * 0.5 * drift + (cos(round) * 0.075 + sway) * fall);
       grown = (second.x < -0.5 ? 1.0 : uUnder) + 0.35 * smoothstep(0.0, 0.3, fall);
       grown *= 1.0 - smoothstep(0.9, 1.0, fall);
     }
@@ -93,13 +97,24 @@ export abstract class StoryScene {
   protected scene = new THREE.Scene();
   protected camera = new THREE.PerspectiveCamera(26, 1, 0.1, 12);
   protected place = 0;
+  private aim = 0;
+  /** 0 in the dark before the opening shot, 1 once the camera has arrived. */
+  private arrival = 0;
+  private pointer = new THREE.Vector2();
+  private pointerAim = new THREE.Vector2();
+  protected eyes = eyeUniforms();
+  private life = new EyeLife();
+  private lights: { light: THREE.DirectionalLight; power: number; x: number; y: number; z: number }[] = [];
+  private dust: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
+  private drawn = 0;
+  private beat = 0;
   protected clock = 0;
   protected until = 0;
   protected dead = false;
   /** Once most of the head is planted the rest follows by itself, and the head ends as it began. */
   protected back = { aim: 0, value: 0 };
-  /** Camera for each stop: [turn, height]. The last stop is the planting. */
-  protected abstract readonly views: readonly [number, number][];
+  /** Camera for each stop: how far round, how high, how near. The last stop is the planting. */
+  protected abstract readonly views: readonly [turn: number, height: number, near: number][];
   protected centre = 0.645;
   private ray = new THREE.Raycaster();
   private extra = 0;
@@ -110,6 +125,7 @@ export abstract class StoryScene {
   private seen = true;
   private ratio = 1;
   private slow = 0;
+  private resting = false;
 
   constructor(private canvas: HTMLCanvasElement, protected options: StoryOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -124,6 +140,7 @@ export abstract class StoryScene {
       const light = new THREE.DirectionalLight(color, power);
       light.position.set(x, y, z);
       this.camera.add(light);
+      this.lights.push({ light, power, x, y, z });
     }
     this.scene.add(this.camera);
     // Ordinary screens get a sharper picture than their own pixels; slow machines step back down.
@@ -151,8 +168,57 @@ export abstract class StoryScene {
   async start() {
     await this.load(new GLTFLoader().setMeshoptDecoder(MeshoptDecoder));
     if (this.dead) return;
+    if (this.options.still) this.arrival = 1;
+    else this.addDust();
+    this.place = this.aim;
     this.wake();
     this.options.onReady();
+  }
+
+  /** Motes in the light of the mirror. */
+  private addDust() {
+    const count = this.options.fine ? 190 : 90;
+    const at = new Float32Array(count * 3);
+    const seed = new Float32Array(count);
+    for (let item = 0; item < count; item += 1) {
+      const round = Math.random() * Math.PI * 2;
+      const far = 0.32 + Math.random() * 0.75;
+      at.set([Math.sin(round) * far, 0.05 + Math.random() * 1.25, Math.cos(round) * far], item * 3);
+      seed[item] = Math.random();
+    }
+    const shape = new THREE.BufferGeometry();
+    shape.setAttribute("position", new THREE.BufferAttribute(at, 3));
+    shape.setAttribute("seed", new THREE.BufferAttribute(seed, 1));
+    this.dust = new THREE.Points(shape, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      uniforms: { uTime: { value: 0 }, uSize: { value: 1 }, uShow: { value: 0 } },
+      vertexShader: `attribute float seed; uniform float uTime; uniform float uSize; varying float vSeed; varying float vLit;
+        void main() {
+          vec3 p = position;
+          p.y = mod(p.y + uTime * (0.006 + seed * 0.014), 1.3);
+          p.x += sin(uTime * 0.21 + seed * 40.0) * 0.05;
+          p.z += cos(uTime * 0.17 + seed * 70.0) * 0.05;
+          vec4 view = modelViewMatrix * vec4(p, 1.0);
+          vSeed = seed;
+          vLit = (0.35 + 0.65 * sin(uTime * (0.5 + seed) + seed * 50.0)) * smoothstep(0.0, 0.18, p.y) * smoothstep(1.3, 1.05, p.y);
+          gl_PointSize = uSize * (0.5 + seed * seed * 2.2) / -view.z;
+          gl_Position = projectionMatrix * view;
+        }`,
+      fragmentShader: `uniform float uShow; varying float vSeed; varying float vLit;
+        void main() {
+          float soft = smoothstep(0.5, 0.0, length(gl_PointCoord - 0.5));
+          vec3 tone = mix(vec3(0.72, 0.6, 1.0), vec3(1.0, 0.74, 0.5), step(0.45, vSeed));
+          gl_FragColor = vec4(tone, soft * soft * max(0.0, vLit) * 0.55 * uShow);
+        }`,
+    }));
+    this.dust.frustumCulled = false;
+    this.scene.add(this.dust);
+  }
+
+  /** Where the pointer is on the stage, from -1 to 1. The eyes follow it, and the camera leans a little. */
+  look(x: number, y: number) {
+    this.pointerAim.set(x, y);
+    this.wake();
   }
 
   /** The story starts with lighter pictures. On large screens the full ones from the scans follow. */
@@ -209,9 +275,10 @@ export abstract class StoryScene {
   }
 
   setPlace(place: number, side: number) {
-    if (this.place === place && this.side === side) return;
+    if (this.aim === place && this.side === side) return;
     const turned = this.side !== side;
-    this.place = place;
+    this.aim = place;
+    if (this.options.still) this.place = place;
     this.side = side;
     if (place < this.final + 0.5) this.extraAim = 0;
     if (turned) this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
@@ -250,14 +317,27 @@ export abstract class StoryScene {
 
   protected wake() {
     if (this.frame || !this.seen || this.dead) return;
-    this.last = performance.now();
+    this.last = this.beat = performance.now();
     this.frame = requestAnimationFrame(this.tick);
   }
 
   private tick = (time: number) => {
     this.frame = 0;
+    const lag = (time - this.beat) / 1000;
+    this.beat = time;
+    // At rest she and he only breathe and blink, and half the frames are enough for that.
+    if (this.resting && time - this.drawn < 30) {
+      this.frame = requestAnimationFrame(this.tick);
+      return;
+    }
+    this.drawn = time;
     const step = Math.min(0.1, Math.max(0.001, (time - this.last) / 1000));
     this.last = time;
+    // The story glides after the page instead of jumping with the wheel.
+    const gap = this.aim - this.place;
+    this.place = Math.abs(gap) < 0.0006 || this.options.still ? this.aim : this.place + gap * (1 - Math.exp(-step * (Math.abs(gap) > 1.6 ? 7 : 3.4)));
+    this.arrival = Math.min(1, this.arrival + step / 3.2);
+    this.pointer.lerp(this.pointerAim, 1 - Math.exp(-step * 2.6));
     this.clock += step;
     this.extra += (this.extraAim - this.extra) * (this.options.still ? 1 : 1 - Math.exp(-step * 4));
 
@@ -273,24 +353,44 @@ export abstract class StoryScene {
     const home = ease(this.back.value) * game;
     const turn = THREE.MathUtils.lerp(THREE.MathUtils.lerp(this.views[from][0], this.views[from + 1][0], part), this.views[0][0] + Math.round((this.views[from + 1][0] - this.views[0][0]) / (Math.PI * 2)) * Math.PI * 2, home) + this.extra;
     const height = THREE.MathUtils.lerp(THREE.MathUtils.lerp(this.views[from][1], this.views[from + 1][1], part), this.views[0][1], home);
-    const distance = 1.78 * Math.max(this.side === 0 ? 1.72 : 1.42, 0.95 / this.camera.aspect) * (1 - game * 0.08);
-    const centre = this.centre + Math.max(0, height) * 0.07;
-    this.camera.position.set(Math.sin(turn) * Math.cos(height) * distance, centre + Math.sin(height) * distance, Math.cos(turn) * Math.cos(height) * distance);
+    const near = THREE.MathUtils.lerp(THREE.MathUtils.lerp(this.views[from][2], this.views[from + 1][2], part), this.views[0][2], home);
+    const arrived = 1 - (1 - this.arrival) ** 3;
+    const sway = this.options.still ? 0 : Math.sin(this.clock * 0.33) * 0.022;
+    const distance = (1 + (1 - arrived) * 0.42) * near * 1.78 * Math.max(this.side === 0 ? 1.72 : 1.42, 0.95 / this.camera.aspect);
+    const centre = this.centre + Math.max(0, height) * 0.07 + (1 - near) * 0.16;
+    const round = turn + sway + this.pointer.x * 0.07 + (1 - arrived) * 0.75;
+    const tall = height + this.pointer.y * 0.035 + (this.options.still ? 0 : Math.sin(this.clock * 0.47) * 0.008) + (1 - arrived) * 0.1;
+    this.camera.position.set(Math.sin(round) * Math.cos(tall) * distance, centre + Math.sin(tall) * distance, Math.cos(round) * Math.cos(tall) * distance);
+    // The lamps come up one after the other, then travel slowly round the head as the story goes on.
+    this.lights.forEach(({ light, power, x, y, z }, at) => {
+      const on = THREE.MathUtils.smoothstep(this.arrival, [0.3, 0.45, 0, 0.1][at], [0.85, 1, 0.45, 0.6][at]);
+      const swing = (at < 2 ? 0.28 : 0.42) * Math.sin(this.place * 1.35 + at * 1.7) + (at === 0 ? this.pointer.x * 0.25 : 0);
+      light.position.set(x * Math.cos(swing) + z * Math.sin(swing), y, z * Math.cos(swing) - x * Math.sin(swing));
+      light.intensity = power * on;
+    });
+    this.scene.environmentIntensity = 0.42 * (0.12 + 0.88 * arrived);
+    if (!this.options.still) this.life.update(this.clock, step, this.eyes, this.camera.position, this.pointer);
+    if (this.dust) {
+      const { uTime, uSize, uShow } = this.dust.material.uniforms;
+      uTime.value = this.clock;
+      uSize.value = 0.011 * this.canvas.clientHeight * this.ratio;
+      uShow.value = arrived;
+    }
     this.camera.lookAt(0, centre, 0);
     this.camera.updateProjectionMatrix();
     this.renderer.render(this.scene, this.camera);
 
-    // Hairs in the air keep swaying while the page rests between two stops.
     const loss = Math.min(this.final, this.place);
-    const inAir = !this.options.still && loss > 0.02 && loss < this.final && loss % 1 > 0.01;
-    const busy = moving || inAir || this.clock < this.until || Math.abs(this.extraAim - this.extra) > 0.001;
-    this.slow = busy && step > 0.045 ? this.slow + 1 : Math.max(0, this.slow - 1);
+    const inAir = loss > 0.02 && loss < this.final && loss % 1 > 0.01;
+    const busy = moving || this.place !== this.aim || this.arrival < 1 || this.pointer.distanceTo(this.pointerAim) > 0.01 || this.clock < this.until || Math.abs(this.extraAim - this.extra) > 0.001;
+    this.resting = !busy && !inAir;
+    this.slow = lag > 0.045 && lag < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 1);
     if (this.slow > 24 && this.ratio > 1.05) {
       this.slow = 0;
       this.ratio = Math.max(1, this.ratio * 0.75);
       this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
     }
-    if (busy && this.seen && !this.dead && !this.frame) this.frame = requestAnimationFrame(this.tick);
+    if ((busy || !this.options.still) && this.seen && !this.dead && !this.frame) this.frame = requestAnimationFrame(this.tick);
   };
 
   dispose() {
@@ -298,7 +398,7 @@ export abstract class StoryScene {
     cancelAnimationFrame(this.frame);
     this.canvas.removeEventListener("webglcontextlost", this.lost);
     this.scene.traverse((item) => {
-      if (!(item instanceof THREE.Mesh)) return;
+      if (!(item instanceof THREE.Mesh || item instanceof THREE.Points)) return;
       item.geometry.dispose();
       const material = item.material as THREE.MeshStandardMaterial;
       material.map?.dispose();

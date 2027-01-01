@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { addEyes, eyeUniforms } from "@/components/three/eyes";
 import { HairStrands } from "@/components/three/strands";
 import { flatten, graftsPlanned, hairLeft } from "@/lib/hairField";
 import type { HairType } from "@/lib/hairTypes";
@@ -40,6 +41,7 @@ export class HeadScene {
   private strands: HairStrands | null = null;
   private scalp: THREE.Mesh | null = null;
   private cover = { value: 1 };
+  private eyes = eyeUniforms();
   private type: HairType = "bald";
   private planned = false;
   private blend = 1;
@@ -124,7 +126,7 @@ export class HeadScene {
       if (item.name === "under") item.visible = false;
       if (name === "woman" && item.name === "hair") material.color.setRGB(1.05, 0.99, 0.92);
       if (item.name === "shirt" || item.name === "collar") material.color.set(name === "woman" ? "#3d2f5e" : "#2c2244");
-      this.dress(material, name, show, leaving, isScalp);
+      this.dress(material, name, show, leaving, isScalp, (name === "bald" && item.name === "bust") || (name === "woman" && item.name === "woman"));
     });
     root.visible = false;
     this.scene.add(root);
@@ -140,7 +142,7 @@ export class HeadScene {
   }
 
   /** One model gives way to the next from the top down; the scalp also darkens under the hair. */
-  private dress(material: THREE.MeshStandardMaterial, name: ModelName, show: { value: number }, leaving: { value: number }, isScalp: boolean) {
+  private dress(material: THREE.MeshStandardMaterial, name: ModelName, show: { value: number }, leaving: { value: number }, isScalp: boolean, isFace: boolean) {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uShow = show;
       shader.uniforms.uLeaving = leaving;
@@ -159,8 +161,9 @@ export class HeadScene {
           #include <map_fragment>
           ${isScalp ? "diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.037, 0.023), clamp(vShade, 0.0, 1.0) * 0.8);" : ""}
           ${name === "woman" ? PARTING : ""}`);
+      if (isFace) addEyes(shader, name === "woman" ? "woman" : "man", this.eyes);
     };
-    material.customProgramCacheKey = () => `${name}-${isScalp}`;
+    material.customProgramCacheKey = () => `${name}-${isScalp}-${isFace}`;
   }
 
   /** Show another type, or the same one with its graft plan. */
@@ -264,6 +267,8 @@ export class HeadScene {
     if (this.strands) this.strands.mesh.visible = !hair && (this.models.bald?.show.value ?? 0) > 0.5;
 
     this.place();
+    const { x, y, z } = this.camera.position;
+    this.eyes.uGaze.value.set(x, y * 0.75 + 0.16, Math.max(0.9, z));
     this.renderer.render(this.scene, this.camera);
     if (busy && this.seen) this.frame = requestAnimationFrame(this.tick);
   };

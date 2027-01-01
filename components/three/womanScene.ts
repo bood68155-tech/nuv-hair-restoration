@@ -1,5 +1,6 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { addEyes } from "@/components/three/eyes";
 import { StoryScene } from "@/components/three/story";
 import { HairStrands } from "@/components/three/strands";
 import { seeded } from "@/lib/strands";
@@ -50,13 +51,13 @@ const LOST = /* glsl */ `
 
 /** She does not go bald: the parting widens stop by stop. In the last scene the visitor fills it in. */
 export class WomanScene extends StoryScene {
-  protected readonly views: readonly [number, number][] = [[0.4, 0.02], [0.3, 0.42], [-0.12, 0.66], [-0.42, 0.72], [0.25, 0.78], [0.08, 0.8]];
+  protected readonly views: readonly [number, number, number][] = [[0.4, 0.02, 1], [0.3, 0.42, 0.88], [-0.12, 0.66, 0.78], [-0.42, 0.72, 0.8], [0.25, 0.78, 0.76], [0.08, 0.8, 0.84]];
   protected centre = 0.665;
   protected target: THREE.Mesh | null = null;
   private thin = { value: new THREE.Vector2(STOPS[0][0], 0) };
   private filled = { value: 0 };
   private share = 0;
-  private aim = new Float32Array(CELLS * CELLS);
+  private fill = new Float32Array(CELLS * CELLS);
   private now = new Float32Array(CELLS * CELLS);
   private weight = new Float32Array(CELLS * CELLS);
   private grown = new THREE.DataTexture(new Uint8Array(CELLS * CELLS), CELLS, CELLS, THREE.RedFormat);
@@ -90,7 +91,7 @@ export class WomanScene extends StoryScene {
     const long = parts.hair.material as THREE.MeshStandardMaterial;
     long.bumpMap = long.map;
     long.bumpScale = 1;
-    this.open(body, "if (lostAt(vSpot) * (1.0 - grownAt(vSpot)) > lockAt(vSpot)) discard;");
+    this.open(body, "if (lostAt(vSpot) * (1.0 - grownAt(vSpot)) > lockAt(vSpot)) discard;", true);
     // The long hair opens strand by strand at the parting, and loses volume all the way down.
     this.open(long, `
       float strand = chance(vec2(floor(vMapUv.x * 210.0), 5.0)) * 0.7 + chance(vec2(floor(vMapUv.x * 52.0), 9.0)) * 0.3;
@@ -115,7 +116,7 @@ export class WomanScene extends StoryScene {
     this.sprout(parts.under);
   }
 
-  private open(material: THREE.MeshStandardMaterial, body: string) {
+  private open(material: THREE.MeshStandardMaterial, body: string, face = false) {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uThin = this.thin;
       shader.uniforms.uGrown = { value: this.grown };
@@ -126,6 +127,7 @@ export class WomanScene extends StoryScene {
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", `#include <common>\n${LOST}`)
         .replace("#include <map_fragment>", `#include <map_fragment>\n${body}`);
+      if (face) addEyes(shader, "woman", this.eyes);
     };
     material.customProgramCacheKey = () => `woman-${body.length}`;
   }
@@ -148,7 +150,7 @@ export class WomanScene extends StoryScene {
       const chance = random();
       let when = 0.02;
       while (when < LAST && lost(root.getX(at), root.getY(at), root.getZ(at), ...thinning(when)) < chance) when += 0.04;
-      fate.set([when >= LAST ? 99 : Math.min(LAST - 0.45, when), random() * 2 - 1, random() * 2 - 1, 1 + random() * 3], at * 4);
+      fate.set([when >= LAST ? 99 : Math.min(LAST - 0.6, when), random() * 2 - 1, random() * 2 - 1, 1 + random() * 3], at * 4);
       traits.setX(at, 0.1 + random() * 0.1);
     });
     this.hair = this.falling(strands, fate, second, { root: "#6b5540", tip: "#d6c0a0" });
@@ -166,7 +168,7 @@ export class WomanScene extends StoryScene {
       const chance = 0.3 + random() * 1.1;
       let when = 0.3;
       while (when < LAST && lost(root.getX(at), root.getY(at), root.getZ(at), ...thinning(when)) < chance) when += 0.04;
-      fate.set([when >= LAST ? 99 : Math.min(LAST - 0.45, when), random() * 2 - 1, random() * 2 - 1, 1 + random() * 3], at * 4);
+      fate.set([when >= LAST ? 99 : Math.min(LAST - 0.6, when), random() * 2 - 1, random() * 2 - 1, 1 + random() * 3], at * 4);
       second[at * 2 + 1] = -1;
       traits.setXYZW(at, 0.05 + random() * 0.05, traits.getY(at), traits.getZ(at), 0.16 + random() * 0.12);
     });
@@ -191,10 +193,10 @@ export class WomanScene extends StoryScene {
 
   protected touch(point: THREE.Vector3) {
     const reach = 0.03;
-    for (let at = 0; at < this.aim.length; at += 1) {
+    for (let at = 0; at < this.fill.length; at += 1) {
       const x = BOX.x + ((at % CELLS) + 0.5) / CELLS * BOX.size;
       const z = BOX.z + (Math.floor(at / CELLS) + 0.5) / CELLS * BOX.size;
-      this.aim[at] = Math.max(this.aim[at], 1 - smooth(Math.hypot(x - point.x, z - point.z), reach * 0.55, reach * 1.25));
+      this.fill[at] = Math.max(this.fill[at], 1 - smooth(Math.hypot(x - point.x, z - point.z), reach * 0.55, reach * 1.25));
     }
     const second = this.sprouts!.geometry.attributes.second as THREE.InstancedBufferAttribute;
     this.roots.forEach(({ x, z }, at) => {
@@ -204,18 +206,18 @@ export class WomanScene extends StoryScene {
     second.needsUpdate = true;
     let full = 0;
     let all = 0;
-    this.weight.forEach((weight, at) => { all += weight; full += weight * this.aim[at]; });
+    this.weight.forEach((weight, at) => { all += weight; full += weight * this.fill[at]; });
     this.share = full / all;
     if (!this.planted(this.share / 0.7)) return;
     this.share = 1;
-    this.aim.fill(1);
+    this.fill.fill(1);
     this.roots.forEach(({ x, z }, at) => {
       if (second.getY(at) < 0) second.setY(at, this.clock + Math.hypot(x - 0.014, z - 0.1) * 3);
     });
   }
 
   clear() {
-    this.aim.fill(0);
+    this.fill.fill(0);
     this.share = 0;
     this.back.aim = 0;
     const second = this.sprouts?.geometry.attributes.second as THREE.InstancedBufferAttribute | undefined;
@@ -248,7 +250,7 @@ export class WomanScene extends StoryScene {
     let moving = Math.abs(filled - this.filled.value) > 0.004;
     this.filled.value = moving && !this.options.still ? mix(this.filled.value, filled, 1 - Math.exp(-step * 1.6)) : filled;
     this.now.forEach((value, at) => {
-      const aim = this.aim[at] * game;
+      const aim = this.fill[at] * game;
       if (Math.abs(aim - value) < 0.004) return;
       moving = true;
       this.now[at] = value + (aim - value) * (this.options.still ? 1 : 1 - Math.exp(-step * 2.2));

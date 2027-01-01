@@ -24,13 +24,13 @@ const STAGES: readonly HairType[] = ["full", "shedding", "temples", "crown", "ba
 /** Grafts that stand for a fully planted top, from the middle of the range the calculator gives for NW6. */
 const FULL_GRAFTS = 3900;
 /** Scroll length of one stop, in percent of the screen height. */
-const STEP = 75;
+const STEP = 125;
 
 /** Each stop rests for a while, then the hair moves on to the next one. */
 function placeAt(progress: number, stops: number) {
   const scroll = Math.min(stops - 0.0001, progress * stops);
   const stop = Math.floor(scroll);
-  const moving = Math.max(0, (scroll - stop - 0.34) / 0.66);
+  const moving = Math.max(0, (scroll - stop - 0.26) / 0.74);
   return stop === stops - 1 ? stop : stop + moving;
 }
 
@@ -117,12 +117,17 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
       scene.current?.resize(box.clientWidth, box.clientHeight);
     });
     size.observe(box);
+    const follow = (event: globalThis.PointerEvent) => {
+      if (event.pointerType === "mouse") scene.current?.look((event.clientX / window.innerWidth) * 2 - 1, 1 - (event.clientY / window.innerHeight) * 2);
+    };
+    window.addEventListener("pointermove", follow, { passive: true });
     window.addEventListener("scroll", request, { passive: true });
     return () => {
       gone = true;
       near.disconnect();
       size.disconnect();
       window.removeEventListener("scroll", request);
+      window.removeEventListener("pointermove", follow);
       cancelAnimationFrame(frame);
       scene.current?.dispose();
       scene.current = null;
