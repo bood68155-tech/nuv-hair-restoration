@@ -1,5 +1,5 @@
-import { ClosingSection, HeroSection, IntroSection } from "@/components/landing/HomeSections";
-import { HairTypesExplorer } from "@/components/landing/HairTypesExplorer";
+import { ClosingSection, IntroSection } from "@/components/landing/HomeSections";
+import { HairJourney } from "@/components/landing/HairJourney";
 import { PagesSection } from "@/components/landing/PageParts";
 import { getNextSlot } from "@/lib/availability";
 import { isClinicOpen } from "@/lib/clinic";
@@ -10,9 +10,8 @@ export default async function HomePage() {
   const next = await getNextSlot(doctors, now);
   return (
     <>
-      <HeroSection lang={lang} open={isClinicOpen(now)} next={next} />
+      <HairJourney lang={lang} open={isClinicOpen(now)} next={next} />
       <IntroSection lang={lang} />
-      <HairTypesExplorer lang={lang} teaser />
       <PagesSection lang={lang} />
       <ClosingSection lang={lang} />
     </>

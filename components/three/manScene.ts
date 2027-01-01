@@ -1,0 +1,205 @@
+import * as THREE from "three";
+import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { StoryScene } from "@/components/three/story";
+import { HairStrands } from "@/components/three/strands";
+import { flatten, hairLeft, insideHairline, type ScalpPoint } from "@/lib/hairField";
+import type { HairType } from "@/lib/hairTypes";
+import { seeded } from "@/lib/strands";
+
+/** The story of his head, in order. Hair lost at one stage stays lost in the next. */
+const JOURNEY: readonly HairType[] = ["full", "shedding", "temples", "crown", "bald", "extensive", "bare"];
+const LAST = JOURNEY.length - 1;
+const ROUND = Math.PI * 2;
+
+/** Hair a stage leaves in the story. Shedding is milder than in the picker, because what falls here stays gone. */
+function left(point: ScalpPoint, type: HairType, noise: number) {
+  const share = hairLeft(point, type, noise);
+  return type === "shedding" ? 0.45 + 0.55 * share : share;
+}
+
+/** He loses his hair strand by strand as the page scrolls, then the visitor plants it back. */
+export class ManScene extends StoryScene {
+  // It keeps turning the same way, all the way round.
+  protected readonly views: readonly [number, number][] = [[0.42, 0.02], [0.8, 0.34], [0.45, 0.16], [2.5, 0.6], [ROUND + 0.6, 0.22], [ROUND + 1.1, 0.16], [ROUND + 0.42, 0.06], [ROUND + 0.42, 0.66]];
+  protected target: THREE.Mesh | null = null;
+  private hair: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
+  private long: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
+  private second: THREE.InstancedBufferAttribute | null = null;
+  private spots: { at: number; x: number; y: number; z: number }[] = [];
+  private planted = 0;
+  private wig: THREE.Group | null = null;
+  private gone = { value: 0 };
+  private shades: Float32Array[] = [];
+  private shadeStep = -1;
+  private cover = { value: 0 };
+
+  protected async load(loader: GLTFLoader) {
+    const [{ scene: root }, { scene: wig }] = await Promise.all([loader.loadAsync("/models/head-bald.glb"), loader.loadAsync("/models/head-hair.glb")]);
+    if (this.dead) return;
+    root.updateMatrixWorld(true);
+    root.traverse((item) => {
+      if (!(item instanceof THREE.Mesh)) return;
+      const material = item.material as THREE.MeshStandardMaterial;
+      const cloth = item.name === "shirt" || item.name === "collar";
+      material.roughness = cloth ? 0.95 : 0.56;
+      material.metalness = 0;
+      if (cloth) material.color.set("#2c2244");
+      if (material.map) material.map.anisotropy = 4;
+      if (item.name === "scalp") this.prepare(item, material);
+    });
+    this.scene.add(root);
+    wig.updateMatrixWorld(true);
+    wig.traverse((item) => {
+      if (item instanceof THREE.Mesh) this.wear(item);
+    });
+    this.wig = wig;
+    this.scene.add(wig);
+  }
+
+  private prepare(scalp: THREE.Mesh, material: THREE.MeshStandardMaterial) {
+    this.target = scalp;
+    // How dark the scalp is under the hair at each stage; the last one is the head to plant.
+    const place = scalp.geometry.attributes.position;
+    const spot = new THREE.Vector3();
+    const points: ScalpPoint[] = [];
+    for (let at = 0; at < place.count; at += 1) {
+      spot.fromBufferAttribute(place, at).applyMatrix4(scalp.matrixWorld);
+      points.push(flatten(spot.x, spot.y, spot.z));
+    }
+    const kept = new Float32Array(place.count).fill(1);
+    this.shades = JOURNEY.map((type) => {
+      points.forEach((point, at) => { kept[at] = Math.min(kept[at], left(point, type, 0)); });
+      return kept.map((value) => value ** 1.4);
+    });
+    this.shades.push(Float32Array.from(points, (point) => hairLeft(point, "bald")));
+    scalp.geometry.setAttribute("shade", new THREE.BufferAttribute(new Float32Array(place.count * 2), 2));
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uCover = this.cover;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nattribute vec2 shade;\nvarying float vShade;\nuniform float uCover;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvShade = mix(shade.x, shade.y, uCover);");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying float vShade;")
+        .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.037, 0.023), clamp(vShade, 0.0, 1.0) * 0.8);");
+    };
+    material.customProgramCacheKey = () => "journey-scalp";
+
+    const strands = new HairStrands(scalp, this.options.strands);
+    const shape = strands.mesh.geometry;
+    const roots = shape.attributes.root;
+    const random = seeded(33);
+    const fate = new Float32Array(strands.roots.length * 4);
+    const second = new Float32Array(strands.roots.length * 2);
+    strands.roots.forEach((root, at) => {
+      // The stage that takes this strand, and its turn within it: the front goes a little before the back.
+      let stage = JOURNEY.findIndex((type) => root.random >= left(root.point, type, root.noise));
+      if (stage < 0) stage = LAST;
+      const turn = 0.65 * random() + 0.35 * Math.min(1, Math.max(0, (1.1 - root.point.v) / 2.6));
+      fate[at * 4] = stage === 0 ? -9 : stage - 1 + turn * 0.56;
+      fate[at * 4 + 1] = random() * 2 - 1;
+      fate[at * 4 + 2] = random() * 2 - 1;
+      fate[at * 4 + 3] = 3 + random() * 9;
+      const donor = root.random < hairLeft(root.point, "bald", root.noise);
+      second[at * 2] = donor ? 1 : 0;
+      second[at * 2 + 1] = -1;
+      if (!donor && stage !== 0 && insideHairline(root.point) > 0.02 && random() < 0.5) this.spots.push({ at, x: roots.getX(at), y: roots.getY(at), z: roots.getZ(at) });
+    });
+    this.hair = this.falling(strands, fate, second, { root: "#17110e", tip: "#6a5341" });
+    this.second = shape.attributes.second as THREE.InstancedBufferAttribute;
+  }
+
+  /** His own hair: it thins out from the top while long strands lift off its surface. */
+  private wear(mesh: THREE.Mesh) {
+    const material = mesh.material as THREE.MeshStandardMaterial;
+    material.roughness = 0.6;
+    material.metalness = 0;
+    material.color.setRGB(1.14, 0.98, 0.84);
+    if (material.map) material.map.anisotropy = 4;
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.uGone = this.gone;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.0)).xyz;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform float uGone;")
+        .replace("#include <map_fragment>", `
+          if (uGone > 0.001) {
+            // Long thin gaps, so it opens in locks and not in dots.
+            vec3 cell = floor(vSpot * vec3(210.0, 34.0, 210.0));
+            float lock = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            if (clamp((1.0 - vSpot.y) / 0.62, 0.0, 1.0) * 0.45 + lock * 0.55 < uGone) discard;
+          }
+          #include <map_fragment>`);
+    };
+    material.customProgramCacheKey = () => "journey-hair";
+
+    const strands = new HairStrands(mesh, Math.round(this.options.strands / 9));
+    const shape = strands.mesh.geometry;
+    const roots = shape.attributes.root;
+    const traits = shape.attributes.traits as THREE.InstancedBufferAttribute;
+    const random = seeded(91);
+    const fate = new Float32Array(strands.roots.length * 4);
+    const second = new Float32Array(strands.roots.length * 2);
+    strands.roots.forEach((_, at) => {
+      const low = Math.min(1, Math.max(0, (1 - roots.getY(at)) / 0.62));
+      fate.set([0.01 + (low * 0.45 + random() * 0.55) * 0.46, random() * 2 - 1, random() * 2 - 1, 1 + random() * 3], at * 4);
+      second.set([-1, -1], at * 2);
+      traits.setX(at, 0.07 + random() * 0.07);
+    });
+    this.long = this.falling(strands, fate, second, { root: "#3a2a20", tip: "#8a6a52" });
+  }
+
+  protected touch(point: THREE.Vector3) {
+    if (!this.second) return;
+    const { x: hx, y: hy, z: hz } = point;
+    const reach = 0.034 ** 2;
+    let count = 0;
+    for (const spot of this.spots) {
+      if (this.second.getY(spot.at) >= 0) continue;
+      const far = (spot.x - hx) ** 2 + (spot.y - hy) ** 2 + (spot.z - hz) ** 2;
+      if (far > reach) continue;
+      // Hair nearer the pointer starts first.
+      this.second.setY(spot.at, this.clock + (far / reach) * 0.25);
+      count += 1;
+    }
+    if (count === 0) return;
+    this.planted += count;
+    this.second.needsUpdate = true;
+    this.options.onPlant(this.planted / this.spots.length);
+  }
+
+  clear() {
+    if (!this.second) return;
+    for (const spot of this.spots) this.second.setY(spot.at, -1);
+    this.second.needsUpdate = true;
+    this.planted = 0;
+    this.options.onPlant(0);
+    this.wake();
+  }
+
+  protected update(_: number, game: number) {
+    for (const hair of [this.hair, this.long]) {
+      if (!hair) continue;
+      const { uLoss, uGame, uTime, uUnder } = hair.material.uniforms;
+      uLoss.value = Math.min(LAST, this.place);
+      uGame.value = game;
+      uTime.value = this.clock;
+      uUnder.value = THREE.MathUtils.smoothstep(this.place, 0.04, 0.5);
+    }
+    if (this.target) this.shade(this.target);
+    this.gone.value = this.place / 0.48;
+    if (this.wig) this.wig.visible = this.place < 0.48;
+    if (this.long) this.long.visible = this.place > 0 && this.place < 1;
+    return false;
+  }
+
+  private shade(scalp: THREE.Mesh) {
+    const step = Math.min(LAST, Math.floor(this.place));
+    this.cover.value = Math.min(1, this.place - step);
+    if (step === this.shadeStep) return;
+    this.shadeStep = step;
+    const shade = scalp.geometry.attributes.shade as THREE.BufferAttribute;
+    for (let at = 0; at < shade.count; at += 1) shade.setXY(at, this.shades[step][at], this.shades[step + 1][at]);
+    shade.needsUpdate = true;
+  }
+}

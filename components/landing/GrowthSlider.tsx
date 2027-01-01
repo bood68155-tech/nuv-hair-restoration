@@ -5,7 +5,7 @@ import { useCanvas, type CanvasScene } from "@/components/landing/useCanvas";
 import { clamp01, seeded } from "@/lib/strands";
 
 interface Hair { x: number; lean: number; bend: number; full: number; sheds: number; starts: number; tone: number }
-const TONES = ["#16151e", "#54535f", "#a5683c"];
+const TONES = ["#150f22", "#54535f", "#a5683c"];
 
 /** Usual course: short stubble, shedding in the first weeks, new growth from about month three. */
 function lengthAt(month: number, item: Hair): number {

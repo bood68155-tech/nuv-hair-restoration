@@ -27,7 +27,7 @@ const PLAN_VIEWS: Partial<Record<HairType, [number, number]>> = { crown: [0.6, 0
 const modelsFor = (type: HairType): ModelName[] => (type === "women" ? ["woman"] : type === "full" ? ["bald", "hair"] : ["bald"]);
 const wrapTurn = (from: number, to: number) => from + THREE.MathUtils.euclideanModulo(to - from + Math.PI, Math.PI * 2) - Math.PI;
 
-export interface HeadOptions { strands: number; still: boolean; onReady: () => void; onLost: () => void }
+export interface HeadOptions { strands: number; dark?: boolean; still: boolean; onReady: () => void; onLost: () => void }
 
 /** The 3D head: three models on the same spot, and hair that grows or goes as the type changes. */
 export class HeadScene {
@@ -64,6 +64,15 @@ export class HeadScene {
     rim.position.set(-2, 1.4, -1.4);
     // The lights travel with the camera, so every side of the head is lit the same way.
     this.camera.add(key, rim);
+    if (options.dark) {
+      // At night: less light from the room, more from the violet window and the warm mirror behind.
+      this.scene.environmentIntensity = 0.42;
+      rim.color.set("#9a78ff");
+      rim.intensity = 4;
+      const mirror = new THREE.DirectionalLight("#ffb07c", 2.2);
+      mirror.position.set(2.1, 0.9, -1.5);
+      this.camera.add(mirror);
+    }
     this.scene.add(this.camera);
     canvas.addEventListener("webglcontextlost", this.lost);
   }
@@ -111,6 +120,10 @@ export class HeadScene {
       if (material.map) material.map.anisotropy = 4;
       const isScalp = name === "bald" && item.name === "scalp";
       if (isScalp) this.addHair(item);
+      // The scalp under her hair belongs to the home page story.
+      if (item.name === "under") item.visible = false;
+      if (name === "woman" && item.name === "hair") material.color.setRGB(1.05, 0.99, 0.92);
+      if (item.name === "shirt" || item.name === "collar") material.color.set(name === "woman" ? "#3d2f5e" : "#2c2244");
       this.dress(material, name, show, leaving, isScalp);
     });
     root.visible = false;

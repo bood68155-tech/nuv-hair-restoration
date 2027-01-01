@@ -43,11 +43,10 @@ export function LanguageSwitch({ lang, className }: { lang: Lang; className?: st
 export function SiteHeader({ lang }: { lang: Lang }) {
   const t = landing[lang];
   const pathname = usePathname();
-  const inner = pathname !== "/";
   const current = (href: string) => (pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined);
   const { openBooking } = useBooking();
   const [scrolled, setScrolled] = useState(false);
-  const solid = scrolled || inner;
+  const solid = scrolled || pathname !== "/";
   const [away, setAway] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -56,7 +55,7 @@ export function SiteHeader({ lang }: { lang: Lang }) {
     let last = window.scrollY;
     const update = () => {
       const now = window.scrollY;
-      const past = now > window.innerHeight * 0.8;
+      const past = now > window.innerHeight * 0.6;
       setScrolled(past);
       if (Math.abs(now - last) > 6) {
         setAway(past && now > last);
@@ -86,13 +85,13 @@ export function SiteHeader({ lang }: { lang: Lang }) {
     <header
       className={cn(
         "site-header fixed inset-x-0 top-0 z-50 transition-[transform,background-color,color] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)] focus-within:translate-y-0",
-        solid || menuOpen ? "bg-cream text-ink" : "bg-transparent text-cream",
+        menuOpen ? "bg-cream text-ink" : solid ? "bg-ink text-cream" : "bg-transparent text-cream",
         away && !menuOpen && "-translate-y-full",
       )}
     >
       <div className="mx-auto flex h-[4.4rem] w-full max-w-[1760px] items-center justify-between gap-6 px-5 sm:px-8 lg:px-[2.9vw]">
         <Link href="/" aria-label={t.homeLabel}>
-          <BrandMark light={!solid && !menuOpen} />
+          <BrandMark light={!menuOpen} />
         </Link>
 
         <nav aria-label={t.footerPages} className="ms-auto hidden items-center gap-4 whitespace-nowrap lg:flex xl:gap-7">

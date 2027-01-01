@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Crumbs } from "@/components/landing/PageParts";
+import { Crumbs, NightRoom } from "@/components/landing/PageParts";
 import { Facts, Go, RiseText } from "@/components/landing/Pieces";
 import { PlanLink } from "@/components/landing/PlanLink";
 import { HeadStage } from "@/components/three/HeadStage";
@@ -38,12 +38,13 @@ export default async function HairTypePage({ params }: Props) {
 
   return (
     <>
-      <section className="bg-sand">
+      <section className="night">
+        <NightRoom />
         <div className={cn(WRAP, "grid gap-10 pb-16 pt-28 md:pt-32 lg:grid-cols-12 lg:gap-5")}>
           <div className="lg:col-span-5 lg:self-center">
             <Crumbs lang={lang} trail={[{ label: landing[lang].nav[0].label, href: "/hair-types" }]} here={copy.name} />
             <RiseText as="h1" className="site-heading mt-8" text={copy.name} />
-            <p className="site-body mt-4 max-w-[52ch] text-muted">{copy.body}</p>
+            <p className="site-body mt-4 max-w-[52ch] text-cream/85">{copy.body}</p>
             <Facts
               className="mt-8"
               rows={[
@@ -57,7 +58,7 @@ export default async function HairTypePage({ params }: Props) {
               <Link href={`/assessment?type=${type}`} className="site-link">{t.assess} <Go /></Link>
             </div>
           </div>
-          <HeadStage lang={lang} type={type} withPlan={hasPlan(type)} priority className="h-[26rem] sm:h-[34rem] lg:col-span-6 lg:col-start-7 lg:h-[min(44rem,calc(100svh-10rem))]" />
+          <HeadStage dark lang={lang} type={type} withPlan={hasPlan(type)} priority className="h-[26rem] sm:h-[34rem] lg:col-span-6 lg:col-start-7 lg:h-[min(44rem,calc(100svh-10rem))]" />
         </div>
       </section>
 
