@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useBooking } from "@/components/BookingProvider";
 import { NorwoodGlyph } from "@/components/landing/GraftMap";
 import { Reveal } from "@/components/landing/Motion";
@@ -75,8 +76,8 @@ export function ResultsSection({ lang }: { lang: Lang }) {
                     <p className="site-title mt-1 tabular-nums">
                       <Ltr>{formatNumber(grafts.min_grafts)} – {formatNumber(grafts.max_grafts)}</Ltr>
                     </p>
-                    <a
-                      href="#calculator"
+                    <Link
+                      href="/calculator"
                       onClick={() => {
                         setNorwoodStage(item.stage);
                         setZones(zones);
@@ -85,7 +86,7 @@ export function ResultsSection({ lang }: { lang: Lang }) {
                       className="site-link mt-6"
                     >
                       {t.caseCta} <Go />
-                    </a>
+                    </Link>
                   </div>
                 </div>
               </Reveal>

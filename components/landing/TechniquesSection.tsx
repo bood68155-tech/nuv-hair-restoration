@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useBooking } from "@/components/BookingProvider";
 import { Facts, Go, RiseText, StepPhoto } from "@/components/landing/Pieces";
@@ -42,11 +43,11 @@ export function TechniquesSection({ d, lang, packages, fallback }: { d: Dictiona
 
   return (
     <section id="techniques" className="scroll-mt-4 bg-cream">
-      <div className={cn(WRAP, "grid gap-12 py-24 md:py-32 lg:grid-cols-12 lg:gap-5")}>
+      <div className={cn(WRAP, "grid gap-12 pb-24 pt-10 md:pb-32 md:pt-12 lg:grid-cols-12 lg:gap-5")}>
         <div className="lg:sticky lg:top-28 lg:col-span-4 lg:flex lg:h-[calc(100svh-14rem)] lg:flex-col lg:self-start">
           <RiseText className="site-heading" text={t.techniquesTitle} />
           <p className="site-body mt-3 max-w-[38ch] text-muted">{p.priceNote}{fallback ? ` ${p.fallbackNote}` : ""}</p>
-          <a href="#calculator" className="site-link mt-7 self-start">{t.caseCta} <Go /></a>
+          <Link href="/calculator" className="site-link mt-7 self-start">{t.caseCta} <Go /></Link>
           <div aria-hidden className="mt-auto hidden lg:block">
             <p className="site-label text-muted">{t.inView}</p>
             <p dir="ltr" className="site-heading mt-1 tabular-nums rtl:text-right">{two(current + 1)}/{two(packages.length)}</p>

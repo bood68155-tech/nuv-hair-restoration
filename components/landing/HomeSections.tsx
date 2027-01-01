@@ -10,7 +10,7 @@ import { Reveal, useScrollProgress } from "@/components/landing/Motion";
 import { Photo } from "@/components/landing/Photo";
 import { Go, RiseText, StepPhoto } from "@/components/landing/Pieces";
 import { WRAP } from "@/lib/wrap";
-import { LanguageSwitch, fromPage } from "@/components/landing/SiteHeader";
+import { LanguageSwitch } from "@/components/landing/SiteHeader";
 import { Ltr } from "@/components/Ltr";
 import type { NextSlot } from "@/lib/availability";
 import { CLINIC_EMAIL, CLINIC_PHONE } from "@/lib/clinic";
@@ -287,9 +287,9 @@ export function FaqSection({ lang }: { lang: Lang }) {
   const t = landing[lang];
   return (
     <section id="faq" className="scroll-mt-10 bg-cream">
-      <div className={cn(WRAP, "grid gap-12 pb-24 md:pb-32 lg:grid-cols-12 lg:gap-5")}>
+      <div className={cn(WRAP, "grid gap-12 pb-24 pt-32 md:pb-32 md:pt-40 lg:grid-cols-12 lg:gap-5")}>
         <div className="lg:col-span-4">
-          <RiseText className="site-heading" text={t.faqTitle} />
+          <RiseText as="h1" className="site-heading" text={t.pages.faq.title} />
           <p className="site-body mt-3 max-w-sm text-muted">{t.faqIntro}</p>
           <a href={TEL} className="site-link mt-8"><span dir="ltr">{CLINIC_PHONE}</span> <Go /></a>
         </div>
@@ -323,7 +323,7 @@ export function ClosingSection({ lang }: { lang: Lang }) {
   );
 }
 
-export function SiteFooter({ lang, whatsapp, inner = false }: { lang: Lang; whatsapp: string | null; inner?: boolean }) {
+export function SiteFooter({ lang, whatsapp }: { lang: Lang; whatsapp: string | null }) {
   const t = landing[lang];
   const { openBooking } = useBooking();
   return (
@@ -344,7 +344,7 @@ export function SiteFooter({ lang, whatsapp, inner = false }: { lang: Lang; what
         <div className="grid gap-10 md:grid-cols-12 md:gap-5">
           <nav aria-label={t.footerPages} className="md:col-span-6">
             <ul className="space-y-1.5">
-              {t.nav.map((item) => <li key={item.href}><a href={fromPage(item.href, inner)} className="site-title hover-line">{item.label}</a></li>)}
+              {t.nav.map((item) => <li key={item.href}><Link href={item.href} className="site-title hover-line">{item.label}</Link></li>)}
             </ul>
           </nav>
           <ul className="site-label space-y-1.5 md:col-span-3 md:col-start-8">

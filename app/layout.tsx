@@ -38,7 +38,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   const lang = await getLang();
 
   return (
-    <html lang={lang} dir={DIR[lang]} suppressHydrationWarning>
+    <html lang={lang} dir={DIR[lang]} data-scroll-behavior="smooth" suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

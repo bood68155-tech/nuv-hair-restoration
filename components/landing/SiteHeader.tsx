@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { useBooking } from "@/components/BookingProvider";
 import { setSmoothScrollPaused } from "@/components/landing/Motion";
@@ -40,11 +40,11 @@ export function LanguageSwitch({ lang, className }: { lang: Lang; className?: st
   );
 }
 
-/** Section links work from the inner pages too. */
-export const fromPage = (href: string, inner: boolean) => (inner && href.startsWith("#") ? `/${href}` : href);
-
-export function SiteHeader({ lang, inner = false }: { lang: Lang; inner?: boolean }) {
+export function SiteHeader({ lang }: { lang: Lang }) {
   const t = landing[lang];
+  const pathname = usePathname();
+  const inner = pathname !== "/";
+  const current = (href: string) => (pathname === href || pathname.startsWith(`${href}/`) ? "page" : undefined);
   const { openBooking } = useBooking();
   const [scrolled, setScrolled] = useState(false);
   const solid = scrolled || inner;
@@ -91,15 +91,15 @@ export function SiteHeader({ lang, inner = false }: { lang: Lang; inner?: boolea
       )}
     >
       <div className="mx-auto flex h-[4.4rem] w-full max-w-[1760px] items-center justify-between gap-6 px-5 sm:px-8 lg:px-[2.9vw]">
-        <a href={inner ? "/" : "#top"} aria-label={t.homeLabel}>
+        <Link href="/" aria-label={t.homeLabel}>
           <BrandMark light={!solid && !menuOpen} />
-        </a>
+        </Link>
 
         <nav aria-label={t.footerPages} className="ms-auto hidden items-center gap-4 whitespace-nowrap lg:flex xl:gap-7">
           {t.nav.map((link) => (
-            <a key={link.href} href={fromPage(link.href, inner)} className="site-label hover-line">
+            <Link key={link.href} href={link.href} aria-current={current(link.href)} className="site-label hover-line">
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -136,14 +136,15 @@ export function SiteHeader({ lang, inner = false }: { lang: Lang; inner?: boolea
       >
         <nav aria-label={t.footerPages} className="flex flex-col">
           {t.nav.map((link) => (
-            <a
+            <Link
               key={link.href}
-              href={fromPage(link.href, inner)}
+              href={link.href}
+              aria-current={current(link.href)}
               onClick={() => setMenuOpen(false)}
               className="site-heading border-b border-ink/15 py-4"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
         <div className="mt-8 flex flex-col gap-3">

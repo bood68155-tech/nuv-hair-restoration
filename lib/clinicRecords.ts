@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { HAIR_TYPES } from "@/lib/hairTypes";
 import { NORWOOD_STAGES, SELECTABLE_ZONES, TECHNIQUES } from "@/types/clinic";
 
 /** Doctor tools stored in `workspace_records`: one row per record, shape checked per kind. */
@@ -93,6 +94,8 @@ const lead = z.object({
   stage: z.enum(LEAD_STAGES),
   case_type: z.enum(CASE_TYPES),
   norwood: z.enum(NORWOOD_STAGES).nullable(),
+  /** Picked on the 3D head. Older records do not have it. */
+  hair_type: z.enum(HAIR_TYPES).nullable().default(null),
   value: z.number().min(0).max(1_000_000),
   received_at: z.iso.datetime({ offset: true }),
   contacted_at: z.iso.datetime({ offset: true }).nullable(),

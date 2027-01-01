@@ -1321,3 +1321,13 @@ html[data-seen] .hero {
   .steps { display: none; }
   .rise-word > span { transform: none; }
 }
+
+/* The bust fades out above its plinth. */
+.head-fade {
+  mask-image: linear-gradient(#000 74%, transparent 97%);
+}
+
+/* The page you are on, in the menu. */
+.hover-line[aria-current="page"]::after {
+  transform: scaleX(1);
+}

@@ -8,16 +8,21 @@ import { WRAP } from "@/lib/wrap";
 import { CASE_TYPES, PHOTO_ANGLES, type PhotoAngle } from "@/lib/clinicRecords";
 import { cn } from "@/lib/cn";
 import type { Lang } from "@/lib/i18n";
+import { HAIR_TYPE_STAGE, HAIR_TYPES, type HairType } from "@/lib/hairTypes";
+import { hairTypesCopy } from "@/lib/hairTypesCopy";
 import { landing } from "@/lib/landing";
 import { shrinkPhoto } from "@/lib/shrinkPhoto";
-import { NORWOOD_STAGES } from "@/types/clinic";
+import { NORWOOD_STAGES, type NorwoodStage } from "@/types/clinic";
 
 type CaseType = (typeof CASE_TYPES)[number];
 
 /** A first opinion from five photos. In the open demo the photos never leave the visitor's device. */
-export function AssessmentSection({ lang, keepsPhotos, startCase = "first" }: { lang: Lang; keepsPhotos: boolean; startCase?: CaseType }) {
+export function AssessmentSection({ lang, keepsPhotos, startCase = "first", startType }: { lang: Lang; keepsPhotos: boolean; startCase?: CaseType; startType?: HairType }) {
   const t = landing[lang].assessment;
+  const types = hairTypesCopy[lang];
   const [caseType, setCaseType] = useState<CaseType>(startCase);
+  const [hairType, setHairType] = useState<HairType | "">(startType ?? "");
+  const [norwood, setNorwood] = useState<NorwoodStage | "">((startType && HAIR_TYPE_STAGE[startType]) ?? "");
   const [photos, setPhotos] = useState<Partial<Record<PhotoAngle, { url: string; base64: string }>>>({});
   const [reading, setReading] = useState<PhotoAngle | null>(null);
   const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
@@ -63,7 +68,7 @@ export function AssessmentSection({ lang, keepsPhotos, startCase = "first" }: { 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: form.get("name"), phone: form.get("phone"), notes: form.get("notes"), website: form.get("website"), consent: form.get("consent") === "on",
-          case_type: caseType, norwood: form.get("norwood") || null, angles: taken,
+          case_type: caseType, norwood: norwood || null, hair_type: hairType || null, angles: taken,
           photos: keepsPhotos ? taken.map((angle) => ({ angle, image: photos[angle]!.base64 })) : [],
         }),
       });
@@ -140,10 +145,26 @@ export function AssessmentSection({ lang, keepsPhotos, startCase = "first" }: { 
             <p ref={photoAlert} role="alert" className={cn("scroll-my-40 text-sm text-danger", photoError && "mt-5")}>{photoError}</p>
 
             <div className="mt-14 grid gap-x-5 gap-y-5 sm:grid-cols-2 lg:grid-cols-12">
-              <label className="text-sm lg:col-span-4">{t.name}<input name="name" required minLength={2} maxLength={120} autoComplete="name" className="field mt-2" /></label>
-              <label className="text-sm lg:col-span-4">{t.phone}<input name="phone" type="tel" dir="ltr" required pattern="\+?[0-9\s\-\(\)]{7,20}" autoComplete="tel" className="field mt-2 text-start" /></label>
-              <label className="text-sm sm:col-span-2 lg:col-span-4">{t.stage}
-                <select name="norwood" className="field mt-2" defaultValue=""><option value="">{t.unknown}</option>{NORWOOD_STAGES.map((item) => <option key={item}>{item}</option>)}</select>
+              <label className="text-sm lg:col-span-3">{t.name}<input name="name" required minLength={2} maxLength={120} autoComplete="name" className="field mt-2" /></label>
+              <label className="text-sm lg:col-span-3">{t.phone}<input name="phone" type="tel" dir="ltr" required pattern="\+?[0-9\s\-\(\)]{7,20}" autoComplete="tel" className="field mt-2 text-start" /></label>
+              <label className="text-sm lg:col-span-3">{types.field}
+                <select
+                  name="hair_type"
+                  className="field mt-2"
+                  value={hairType}
+                  onChange={(event) => {
+                    const next = event.target.value as HairType | "";
+                    setHairType(next);
+                    setNorwood((next && HAIR_TYPE_STAGE[next]) || "");
+                    if (next === "women") setCaseType("thinning");
+                  }}
+                >
+                  <option value="">{t.unknown}</option>
+                  {HAIR_TYPES.map((item) => <option key={item} value={item}>{types.types[item].name}</option>)}
+                </select>
+              </label>
+              <label className="text-sm lg:col-span-3">{t.stage}
+                <select name="norwood" className="field mt-2" value={norwood} onChange={(event) => setNorwood(event.target.value as NorwoodStage | "")}><option value="">{t.unknown}</option>{NORWOOD_STAGES.map((item) => <option key={item}>{item}</option>)}</select>
               </label>
               <label className="text-sm sm:col-span-2 lg:col-span-12">{t.notes}<textarea name="notes" rows={3} maxLength={600} className="field mt-2" /></label>
               <label aria-hidden className="hidden">Website<input name="website" tabIndex={-1} autoComplete="off" /></label>
