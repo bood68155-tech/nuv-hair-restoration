@@ -26,7 +26,14 @@ const PLAN_VIEWS: Partial<Record<HairType, [number, number]>> = { crown: [0.6, 0
 const modelFor = (type: HairType): ModelName => (type === "women" ? "woman" : type === "full" ? "hair" : "bald");
 const wrapTurn = (from: number, to: number) => from + THREE.MathUtils.euclideanModulo(to - from + Math.PI, Math.PI * 2) - Math.PI;
 
+const ROOM_LIGHT = 0.62;
+const KEY_LIGHT = 1.5;
+const RIM_LIGHT = 1.1;
+
 export interface HeadOptions { strands: number; still: boolean; onReady: () => void; onLost: () => void }
+
+/** One moment of the gallery: `lit` from 0 (an outline in the dark) to 1, `pass` from -1 (arriving) to 1 (leaving). */
+export interface GalleryMoment { lit: number; pass: number; /** 1: words on the left, -1: words on the right, 0: words below. */ side: number }
 
 /** The 3D head: three models on the same spot, and hair that grows or goes as the type changes. */
 export class HeadScene {
@@ -44,6 +51,10 @@ export class HeadScene {
   private blend = 1;
   private view = { turn: 0.6, height: 0.3 };
   private aim = { turn: 0.6, height: 0.3 };
+  private key = new THREE.DirectionalLight("#fff3e6", KEY_LIGHT);
+  private rim = new THREE.DirectionalLight("#dfe3ff", RIM_LIGHT);
+  private lamp: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
+  private moment: GalleryMoment | null = null;
   private frame = 0;
   private last = 0;
   private seen = true;
@@ -55,14 +66,12 @@ export class HeadScene {
     this.renderer.toneMappingExposure = 0.92;
     const room = new THREE.PMREMGenerator(this.renderer);
     this.scene.environment = room.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.62;
+    this.scene.environmentIntensity = ROOM_LIGHT;
     room.dispose();
-    const key = new THREE.DirectionalLight("#fff3e6", 1.5);
-    key.position.set(1.2, 2.2, 1.8);
-    const rim = new THREE.DirectionalLight("#dfe3ff", 1.1);
-    rim.position.set(-2, 1.4, -1.4);
+    this.key.position.set(1.2, 2.2, 1.8);
+    this.rim.position.set(-2, 1.4, -1.4);
     // The lights travel with the camera, so every side of the head is lit the same way.
-    this.camera.add(key, rim);
+    this.camera.add(this.key, this.rim);
     this.scene.add(this.camera);
     canvas.addEventListener("webglcontextlost", this.lost);
   }
@@ -194,6 +203,60 @@ export class HeadScene {
     shade.needsUpdate = true;
   }
 
+  /** Fetch the other models ahead of time, so the gallery never waits in the dark. */
+  async loadAll() {
+    await Promise.all((["bald", "hair", "woman"] as const).map((name) => this.load(name)));
+    this.wake();
+  }
+
+  /** Change the type at once, while the lights are out. */
+  cut(type: HairType) {
+    this.type = type;
+    this.planned = false;
+    const [turn, height] = this.viewOf();
+    this.view = { turn, height };
+    this.aim = { turn, height };
+    const show = () => {
+      if (!this.dead && this.type === type) this.apply(true);
+    };
+    if (this.models[modelFor(type)]) show();
+    else void this.load(modelFor(type)).then(show).catch(() => this.options.onLost());
+  }
+
+  /** Light and camera for one moment of the gallery. Driven by the scroll. */
+  setMoment(moment: GalleryMoment) {
+    if (!this.lamp) {
+      this.lamp = makeLamp();
+      this.camera.add(this.lamp);
+    }
+    this.moment = moment;
+    this.wake();
+  }
+
+  private light() {
+    if (!this.moment) return;
+    // Stay dark until the model of this type has arrived.
+    const here = (this.models[modelFor(this.type)]?.show.value ?? 0) === 1;
+    const lit = here ? this.moment.lit : 0;
+    const from = this.moment.side < 0 ? -1 : 1;
+    // The lamp starts behind the head and comes round to the side.
+    const angle = Math.PI - lit * 1.95;
+    const reach = 0.5;
+    const away = this.distance();
+    this.key.position.set(Math.sin(angle) * 2.4 * from, 0.5 + lit * 1.5, Math.cos(angle) * 2.4 + lit * 1.2);
+    this.key.intensity = KEY_LIGHT * (0.15 + lit * 1.25);
+    this.rim.position.set(-2 * from, 1.4, -1.4);
+    this.rim.intensity = RIM_LIGHT * (here ? 2.6 - lit * 1.1 : 0);
+    this.scene.environmentIntensity = ROOM_LIGHT * lit * 0.72;
+    if (this.strands) {
+      const { uKey, uLevels } = this.strands.mesh.material.uniforms;
+      (uKey.value as THREE.Vector3).copy(this.key.position);
+      (uLevels.value as THREE.Vector2).set(0.03 + lit * 0.97, 2.6 - lit * 1.3);
+    }
+    this.lamp!.position.set(Math.sin(angle) * reach * from, 0.02, Math.cos(angle) * reach - away);
+    this.lamp!.material.uniforms.uPower.value = THREE.MathUtils.smoothstep(lit, 0, 0.25);
+  }
+
   turn(byX: number, byY: number) {
     this.aim.turn -= byX;
     this.aim.height = THREE.MathUtils.clamp(this.aim.height + byY, -0.15, 1.25);
@@ -205,8 +268,16 @@ export class HeadScene {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
+    this.shift(width, height);
     this.camera.updateProjectionMatrix();
     this.wake();
+  }
+
+  /** In the gallery the head stands beside the words, or above them on narrow screens. */
+  private shift(width: number, height: number) {
+    if (!this.moment) return;
+    const { side } = this.moment;
+    this.camera.setViewOffset(width, height, side * width * -0.17, side === 0 ? height * 0.2 : height * 0.035, width, height);
   }
 
   setSeen(seen: boolean) {
@@ -250,18 +321,30 @@ export class HeadScene {
     if (this.strands) this.strands.mesh.visible = !hair && (this.models.bald?.show.value ?? 0) > 0.5;
 
     this.place();
+    this.light();
     this.renderer.render(this.scene, this.camera);
     if (busy && this.seen) this.frame = requestAnimationFrame(this.tick);
   };
 
   private place() {
-    const { turn, height } = this.view;
     const woman = this.models.woman?.show.value ?? 0;
-    // Narrow frames need more distance to keep the ears in.
-    const distance = (1.78 + woman * 0.3) * Math.max(1, 0.86 / this.camera.aspect);
+    const { lit, pass } = this.moment ?? { lit: 1, pass: 0 };
+    const turn = this.view.turn + pass * 0.75;
+    const height = this.view.height * (0.55 + 0.45 * lit);
+    const distance = this.distance();
     const centre = 0.64 + woman * 0.07 + Math.max(0, height) * 0.07;
     this.camera.position.set(Math.sin(turn) * Math.cos(height) * distance, centre + Math.sin(height) * distance, Math.cos(turn) * Math.cos(height) * distance);
     this.camera.lookAt(0, centre, 0);
+  }
+
+  private distance() {
+    const woman = this.models.woman?.show.value ?? 0;
+    const wide = 1.78 + woman * 0.3;
+    // Narrow frames need more distance to keep the ears in.
+    if (!this.moment) return wide * Math.max(1, 0.86 / this.camera.aspect);
+    // The gallery opens close to the head and pulls back as the light arrives.
+    const frame = this.moment.side === 0 ? 1.95 : 1.3;
+    return wide * Math.max(frame, (this.moment.side === 0 ? 0.95 : 0) / this.camera.aspect) * (0.66 + 0.34 * this.moment.lit);
   }
 
   /** Draws the final state at once. Used to make the still pictures. */
@@ -287,6 +370,28 @@ export class HeadScene {
     this.scene.environment?.dispose();
     this.renderer.dispose();
   }
+}
+
+/** A tall strip of light with a soft halo, drawn on one plane. */
+function makeLamp() {
+  const material = new THREE.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    uniforms: { uPower: { value: 0 } },
+    vertexShader: "varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: `
+      uniform float uPower;
+      varying vec2 vUv;
+      void main() {
+        float across = abs(vUv.x - 0.5) * 2.0;
+        // The strip lights up from its middle to its ends.
+        float along = smoothstep(uPower, uPower - 0.18, abs(vUv.y - 0.5) * 2.25);
+        float strip = smoothstep(0.05, 0.03, across);
+        float halo = pow(max(0.0, 1.0 - across), 5.0) * 0.16;
+        gl_FragColor = vec4(1.0, 0.94, 0.86, min(1.0, strip + halo) * along * uPower);
+      }`,
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(0.34, 0.9), material);
 }
 
 /** A wider parting, the usual sign of thinning in women. Hairs cross it at uneven lengths. */

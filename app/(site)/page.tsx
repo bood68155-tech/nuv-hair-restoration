@@ -12,7 +12,7 @@ export default async function HomePage() {
     <>
       <HeroSection lang={lang} open={isClinicOpen(now)} next={next} />
       <IntroSection lang={lang} />
-      <HairTypesExplorer lang={lang} teaser />
+      <HairTypesExplorer lang={lang} />
       <PagesSection lang={lang} />
       <ClosingSection lang={lang} />
     </>
