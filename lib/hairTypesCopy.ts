@@ -46,7 +46,7 @@ interface Copy {
   next: string;
   compare: string;
   field: string;
-  journey: { label: string; skip: string; scroll: string; jump: string; gameTitle: string; gameLead: string; grafts: string; again: string; turn: string; done: string; gameNote: string; opening: string; whose: string; man: string; woman: string; density: string; womanTitle: string; womanLead: string; womanNote: string; womanDone: string; women: { name: string; short: string; mark: string | null }[] };
+  journey: { label: string; skip: string; scroll: string; jump: string; gameTitle: string; gameLead: string; grafts: string; again: string; turn: string; done: string; gameNote: string; opening: string; whose: string; man: string; woman: string; density: string; gameBack: string; womanBack: string; backLead: string; womanTitle: string; womanLead: string; womanNote: string; womanDone: string; women: { name: string; short: string; mark: string | null }[] };
   types: Record<HairType, TypeCopy>;
 }
 
@@ -83,6 +83,7 @@ const ar: Copy = {
     grafts: "بصيلة تقديرية", again: "ابدأ من جديد", turn: "أدر الرأس", done: "تغطية جميلة. احسب خطتك الحقيقية",
     gameNote: "لعبة توضيحية. العدد الحقيقي يحدده الطبيب بعد الفحص.",
     opening: "كل خط هنا يبدأ بشعرة.", whose: "اختر الرحلة", man: "رجل", woman: "امرأة", density: "من الفرق امتلأ",
+    gameBack: "عاد كما كان", womanBack: "امتلأ الفرق", backLead: "هكذا بدأت الرحلة. في الواقع تكون الكثافة بعد الزراعة أقل من الأصل عادةً، والطبيب يشرح لك المتوقع.",
     womanTitle: "والآن املئي الفرق", womanLead: "مرّري الماوس أو إصبعك على الفرق في أعلى الرأس.",
     womanNote: "لعبة توضيحية. كثير من حالات الترقق عند النساء تُعالج دون زراعة، والطبيب يحدد السبب أولاً.", womanDone: "أرسلي صورك للتقييم",
     women: [
@@ -194,6 +195,7 @@ const en: Copy = {
     grafts: "estimated grafts", again: "Start again", turn: "Turn the head", done: "Nice coverage. Calculate your real plan",
     gameNote: "Just an illustration. The doctor sets the real number.",
     opening: "Every line here starts with a hair.", whose: "Choose a story", man: "Man", woman: "Woman", density: "of the parting filled",
+    gameBack: "Back again", womanBack: "Filled again", backLead: "Just as the story began. In real life the density after a transplant is usually lower than the original, and the doctor explains what to expect.",
     womanTitle: "Now fill the parting", womanLead: "Move the mouse or your finger along the parting on top.",
     womanNote: "Just an illustration. Much of the thinning women have is treated without a transplant, and the doctor looks for the cause first.", womanDone: "Send photos for a first opinion",
     women: [

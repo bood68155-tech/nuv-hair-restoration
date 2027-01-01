@@ -15,6 +15,8 @@ const VERTEX = /* glsl */ `
   uniform float uGame;
   uniform float uTime;
   uniform float uWidth;
+  uniform float uBack;   // 1 when the hair is back as it was at the start
+  uniform float uLong;   // planted hair grows longer as the head fills
   uniform float uUnder;  // 0 while his own long hair still covers the short strands
   varying float vAlong;
   varying float vTone;
@@ -40,8 +42,12 @@ const VERTEX = /* glsl */ `
       float sprout = second.y < 0.0 ? 0.0 : clamp((uTime - second.y) / 0.9, 0.0, 1.0);
       sprout = 1.0 - pow(1.0 - sprout, 3.0);
       grown = max(second.x, sprout) * uGame;
-      vGraft = second.x > 0.5 ? 0.0 : 1.0;
-    } else if (fall > 0.0) {
+      if (second.x < 0.5) grown *= 1.0 + uLong;
+      grown *= 1.0 - smoothstep(0.35, 0.95, uBack);
+      vGraft = second.x > 0.5 ? 0.0 : 1.0 - uBack;
+    } else if (fall <= 0.0) {
+      grown *= 1.0 - smoothstep(0.35, 0.95, uBack);
+    } else {
       // Lifts off, tumbles and drifts down past the page.
       vec3 axis = normalize(vec3(fate.z, 0.35, -fate.y));
       float angle = fate.w * fall;
@@ -78,7 +84,7 @@ const VERTEX = /* glsl */ `
 
 export const ease = (value: number) => value * value * (3 - 2 * value);
 
-export interface StoryOptions { strands: number; still: boolean; onReady: () => void; onLost: () => void; onPlant: (share: number) => void }
+export interface StoryOptions { strands: number; fine: boolean; still: boolean; onReady: () => void; onLost: () => void; onPlant: (share: number) => void }
 type Tones = { root?: string; tip?: string };
 
 /** One head whose hair changes as the page scrolls, and a last scene where the visitor puts it back. */
@@ -90,6 +96,8 @@ export abstract class StoryScene {
   protected clock = 0;
   protected until = 0;
   protected dead = false;
+  /** Once most of the head is planted the rest follows by itself, and the head ends as it began. */
+  protected back = { aim: 0, value: 0 };
   /** Camera for each stop: [turn, height]. The last stop is the planting. */
   protected abstract readonly views: readonly [number, number][];
   protected centre = 0.645;
@@ -100,6 +108,8 @@ export abstract class StoryScene {
   private frame = 0;
   private last = 0;
   private seen = true;
+  private ratio = 1;
+  private slow = 0;
 
   constructor(private canvas: HTMLCanvasElement, protected options: StoryOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
@@ -116,6 +126,8 @@ export abstract class StoryScene {
       this.camera.add(light);
     }
     this.scene.add(this.camera);
+    // Ordinary screens get a sharper picture than their own pixels; slow machines step back down.
+    this.ratio = options.fine ? Math.min(2, Math.max(1.6, window.devicePixelRatio)) : Math.min(2, window.devicePixelRatio);
     canvas.addEventListener("webglcontextlost", this.lost);
   }
 
@@ -143,6 +155,34 @@ export abstract class StoryScene {
     this.options.onReady();
   }
 
+  /** The story starts with lighter pictures. On large screens the full ones from the scans follow. */
+  protected sharpen(material: THREE.MeshStandardMaterial, file: string) {
+    if (!this.options.fine || !material.map) return;
+    new THREE.TextureLoader().load(`/models/${file}`, (picture) => {
+      if (this.dead) return picture.dispose();
+      const old = material.map!;
+      picture.flipY = old.flipY;
+      picture.colorSpace = old.colorSpace;
+      picture.wrapS = old.wrapS;
+      picture.wrapT = old.wrapT;
+      picture.anisotropy = 8;
+      picture.offset.copy(old.offset);
+      picture.repeat.copy(old.repeat);
+      material.map = picture;
+      if (material.bumpMap) material.bumpMap = picture;
+      old.dispose();
+      this.wake();
+    });
+  }
+
+  /** Call after planting. `share` is out of what the visitor can reach; at 1 the rest of the head follows. */
+  protected planted(share: number) {
+    const done = share >= 1;
+    this.back.aim = done ? 1 : 0;
+    this.options.onPlant(done ? 1 : share);
+    return done;
+  }
+
   /** Strands that fall when the story passes their `fate`, and grow again when `second` says so. */
   protected falling(strands: HairStrands, fate: Float32Array, second: Float32Array, tones: Tones = {}) {
     const shape = strands.mesh.geometry;
@@ -157,7 +197,7 @@ export abstract class StoryScene {
       uniforms: {
         ...base,
         uWidth: { value: 0.00125 * Math.sqrt(46000 / this.options.strands) },
-        uLoss: { value: 0 }, uGame: { value: 0 }, uTime: { value: 0 }, uUnder: { value: 1 },
+        uLoss: { value: 0 }, uGame: { value: 0 }, uTime: { value: 0 }, uUnder: { value: 1 }, uBack: { value: 0 }, uLong: { value: 0 },
         uGlow: { value: new THREE.Color("#9c86d8") },
         ...(tones.root ? { uRoot: { value: new THREE.Color(tones.root) } } : {}),
         ...(tones.tip ? { uTip: { value: new THREE.Color(tones.tip) } } : {}),
@@ -196,7 +236,7 @@ export abstract class StoryScene {
 
   resize(width: number, height: number) {
     if (width === 0 || height === 0) return;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.ratio);
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.setViewOffset(width, height, this.side * width * -0.16, this.side === 0 ? height * 0.17 : height * 0.045, width, height);
@@ -222,12 +262,17 @@ export abstract class StoryScene {
     this.extra += (this.extraAim - this.extra) * (this.options.still ? 1 : 1 - Math.exp(-step * 4));
 
     const game = ease(Math.min(1, Math.max(0, this.place - this.final)));
-    const moving = this.update(step, game);
+    const before = this.back.value;
+    const aim = this.back.aim;
+    this.back.value = this.options.still ? aim : before + Math.sign(aim - before) * Math.min(Math.abs(aim - before), step / 2.6);
+    const moving = this.update(step, game) || this.back.value !== aim;
 
     const from = Math.min(this.views.length - 2, Math.floor(this.place));
     const part = ease(Math.min(1, this.place - from));
-    const turn = THREE.MathUtils.lerp(this.views[from][0], this.views[from + 1][0], part) + this.extra;
-    const height = THREE.MathUtils.lerp(this.views[from][1], this.views[from + 1][1], part);
+    // The finished head turns back to the view the story began with.
+    const home = ease(this.back.value) * game;
+    const turn = THREE.MathUtils.lerp(THREE.MathUtils.lerp(this.views[from][0], this.views[from + 1][0], part), this.views[0][0] + Math.round((this.views[from + 1][0] - this.views[0][0]) / (Math.PI * 2)) * Math.PI * 2, home) + this.extra;
+    const height = THREE.MathUtils.lerp(THREE.MathUtils.lerp(this.views[from][1], this.views[from + 1][1], part), this.views[0][1], home);
     const distance = 1.78 * Math.max(this.side === 0 ? 1.72 : 1.42, 0.95 / this.camera.aspect) * (1 - game * 0.08);
     const centre = this.centre + Math.max(0, height) * 0.07;
     this.camera.position.set(Math.sin(turn) * Math.cos(height) * distance, centre + Math.sin(height) * distance, Math.cos(turn) * Math.cos(height) * distance);
@@ -239,7 +284,13 @@ export abstract class StoryScene {
     const loss = Math.min(this.final, this.place);
     const inAir = !this.options.still && loss > 0.02 && loss < this.final && loss % 1 > 0.01;
     const busy = moving || inAir || this.clock < this.until || Math.abs(this.extraAim - this.extra) > 0.001;
-    if (busy && this.seen && !this.dead) this.frame = requestAnimationFrame(this.tick);
+    this.slow = busy && step > 0.045 ? this.slow + 1 : Math.max(0, this.slow - 1);
+    if (this.slow > 24 && this.ratio > 1.05) {
+      this.slow = 0;
+      this.ratio = Math.max(1, this.ratio * 0.75);
+      this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
+    }
+    if (busy && this.seen && !this.dead && !this.frame) this.frame = requestAnimationFrame(this.tick);
   };
 
   dispose() {

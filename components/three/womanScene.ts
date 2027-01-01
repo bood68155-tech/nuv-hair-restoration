@@ -83,15 +83,22 @@ export class WomanScene extends StoryScene {
       if (item.name === "hair") material.color.setRGB(1.05, 0.99, 0.92);
       if (material.map) material.map.anisotropy = 4;
     });
-    this.open(parts.woman.material as THREE.MeshStandardMaterial, "if (lostAt(vSpot) * (1.0 - grownAt(vSpot)) > lockAt(vSpot)) discard;");
+    const body = parts.woman.material as THREE.MeshStandardMaterial;
+    body.bumpMap = body.map;
+    body.bumpScale = 0.5;
+    this.sharpen(body, "detail-woman.webp");
+    const long = parts.hair.material as THREE.MeshStandardMaterial;
+    long.bumpMap = long.map;
+    long.bumpScale = 1;
+    this.open(body, "if (lostAt(vSpot) * (1.0 - grownAt(vSpot)) > lockAt(vSpot)) discard;");
     // The long hair opens strand by strand at the parting, and loses volume all the way down.
-    this.open(parts.hair.material as THREE.MeshStandardMaterial, `
+    this.open(long, `
       float strand = chance(vec2(floor(vMapUv.x * 210.0), 5.0)) * 0.7 + chance(vec2(floor(vMapUv.x * 52.0), 9.0)) * 0.3;
       float less = uThin.y * (1.0 - uFilled) * (0.12 + 0.3 * vMapUv.y) + 0.35 * smoothstep(0.9, 1.0, vMapUv.y);
       if (less > strand || lostAt(vSpot) * (1.0 - grownAt(vSpot)) > lockAt(vSpot)) discard;`);
     this.open(parts.cap.material as THREE.MeshStandardMaterial, "if (lostAt(vSpot) > 0.02) discard;");
     this.open(parts.under.material as THREE.MeshStandardMaterial, `
-      float bare = lostAt(vSpot);
+      float bare = lostAt(vSpot) * (1.0 - uFilled);
       if (bare < 0.015) discard;
       // Hair roots darken the scalp, most of all where hair is left.
       float stubble = (1.0 - bare * 0.72) * (0.65 + 0.35 * lockAt(vSpot));
@@ -199,12 +206,18 @@ export class WomanScene extends StoryScene {
     let all = 0;
     this.weight.forEach((weight, at) => { all += weight; full += weight * this.aim[at]; });
     this.share = full / all;
-    this.options.onPlant(this.share);
+    if (!this.planted(this.share / 0.7)) return;
+    this.share = 1;
+    this.aim.fill(1);
+    this.roots.forEach(({ x, z }, at) => {
+      if (second.getY(at) < 0) second.setY(at, this.clock + Math.hypot(x - 0.014, z - 0.1) * 3);
+    });
   }
 
   clear() {
     this.aim.fill(0);
     this.share = 0;
+    this.back.aim = 0;
     const second = this.sprouts?.geometry.attributes.second as THREE.InstancedBufferAttribute | undefined;
     if (!second) return;
     for (let at = 0; at < second.count; at += 1) second.setY(at, -1);
@@ -215,12 +228,14 @@ export class WomanScene extends StoryScene {
 
   protected update(step: number, game: number) {
     const loss = Math.min(LAST, this.place);
-    this.thin.value.set(...thinning(loss));
+    const [width, share] = thinning(loss);
+    this.thin.value.set(width, share * (1 - this.back.value * smooth(game, 0.5, 1)));
     for (const hair of [this.hair, this.thinHair, this.sprouts]) {
       if (!hair) continue;
       const { uLoss, uGame, uTime } = hair.material.uniforms;
       uLoss.value = loss;
       uGame.value = game;
+      hair.material.uniforms.uBack.value = this.back.value * smooth(game, 0.5, 1);
       uTime.value = this.clock;
     }
     if (this.hair) this.hair.visible = this.place > 0 && this.place < LAST;

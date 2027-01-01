@@ -10,6 +10,8 @@ import { seeded } from "@/lib/strands";
 const JOURNEY: readonly HairType[] = ["full", "shedding", "temples", "crown", "bald", "extensive", "bare"];
 const LAST = JOURNEY.length - 1;
 const ROUND = Math.PI * 2;
+/** Part of the bare scalp that can be planted from the front. */
+const REACH = 0.4;
 
 /** Hair a stage leaves in the story. Shedding is milder than in the picker, because what falls here stays gone. */
 function left(point: ScalpPoint, type: HairType, noise: number) {
@@ -26,9 +28,10 @@ export class ManScene extends StoryScene {
   private long: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
   private second: THREE.InstancedBufferAttribute | null = null;
   private spots: { at: number; x: number; y: number; z: number }[] = [];
-  private planted = 0;
+  private done = 0;
   private wig: THREE.Group | null = null;
   private gone = { value: 0 };
+  private tight = { value: 0 };
   private shades: Float32Array[] = [];
   private shadeStep = -1;
   private cover = { value: 0 };
@@ -45,6 +48,11 @@ export class ManScene extends StoryScene {
       material.metalness = 0;
       if (cloth) material.color.set("#2c2244");
       if (material.map) material.map.anisotropy = 4;
+      if (item.name === "bust") {
+        material.bumpMap = material.map;
+        material.bumpScale = 0.5;
+        this.sharpen(material, "detail-skin.webp");
+      }
       if (item.name === "scalp") this.prepare(item, material);
     });
     this.scene.add(root);
@@ -115,11 +123,15 @@ export class ManScene extends StoryScene {
     material.metalness = 0;
     material.color.setRGB(1.14, 0.98, 0.84);
     if (material.map) material.map.anisotropy = 4;
+    material.bumpMap = material.map;
+    material.bumpScale = 1;
+    this.sharpen(material, "detail-hair.webp");
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uGone = this.gone;
+      shader.uniforms.uTight = this.tight;
       shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.0)).xyz;");
+        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform float uTight;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.0)).xyz;\ntransformed += (vec3(0.0, 0.74, -0.01) - transformed) * uTight;");
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform float uGone;")
         .replace("#include <map_fragment>", `
@@ -129,7 +141,9 @@ export class ManScene extends StoryScene {
             float lock = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
             if (clamp((1.0 - vSpot.y) / 0.62, 0.0, 1.0) * 0.45 + lock * 0.55 < uGone) discard;
           }
-          #include <map_fragment>`);
+          #include <map_fragment>
+          // The scan carries slivers of skin along the hairline.
+          if (diffuseColor.r > 0.27 && vSpot.y < 0.95 && vSpot.z > -0.02) discard;`);
     };
     material.customProgramCacheKey = () => "journey-hair";
 
@@ -163,43 +177,53 @@ export class ManScene extends StoryScene {
       count += 1;
     }
     if (count === 0) return;
-    this.planted += count;
+    this.done += count;
+    if (this.planted(this.done / this.spots.length / REACH)) {
+      // The last ones sprout in a wave from the middle outwards.
+      for (const spot of this.spots) if (this.second.getY(spot.at) < 0) this.second.setY(spot.at, this.clock + Math.hypot(spot.x, spot.z) * 2.5);
+      this.done = this.spots.length;
+    }
     this.second.needsUpdate = true;
-    this.options.onPlant(this.planted / this.spots.length);
   }
 
   clear() {
     if (!this.second) return;
     for (const spot of this.spots) this.second.setY(spot.at, -1);
     this.second.needsUpdate = true;
-    this.planted = 0;
-    this.options.onPlant(0);
+    this.done = 0;
+    this.planted(0);
     this.wake();
   }
 
   protected update(_: number, game: number) {
+    const back = this.back.value * THREE.MathUtils.smoothstep(game, 0.5, 1);
     for (const hair of [this.hair, this.long]) {
       if (!hair) continue;
       const { uLoss, uGame, uTime, uUnder } = hair.material.uniforms;
       uLoss.value = Math.min(LAST, this.place);
       uGame.value = game;
+      hair.material.uniforms.uBack.value = back;
+      hair.material.uniforms.uLong.value = this.spots.length ? 0.5 * (this.done / this.spots.length) + back * 0.8 : 0;
       uTime.value = this.clock;
       uUnder.value = THREE.MathUtils.smoothstep(this.place, 0.04, 0.5);
     }
-    if (this.target) this.shade(this.target);
-    this.gone.value = this.place / 0.48;
-    if (this.wig) this.wig.visible = this.place < 0.48;
+    if (this.target) this.shade(this.target, back);
+    // At the end his hair comes back lock by lock, growing out from the scalp.
+    const grown = THREE.MathUtils.smoothstep(back, 0.15, 0.95);
+    this.gone.value = back > 0 ? 1 - grown : this.place / 0.48;
+    this.tight.value = back > 0 ? 0.09 * (1 - THREE.MathUtils.smoothstep(back, 0.2, 1)) : 0;
+    if (this.wig) this.wig.visible = this.place < 0.48 || grown > 0;
     if (this.long) this.long.visible = this.place > 0 && this.place < 1;
     return false;
   }
 
-  private shade(scalp: THREE.Mesh) {
-    const step = Math.min(LAST, Math.floor(this.place));
-    this.cover.value = Math.min(1, this.place - step);
+  private shade(scalp: THREE.Mesh, back: number) {
+    const step = back > 0 ? LAST + 1 : Math.min(LAST, Math.floor(this.place));
+    this.cover.value = back > 0 ? back : Math.min(1, this.place - step);
     if (step === this.shadeStep) return;
     this.shadeStep = step;
     const shade = scalp.geometry.attributes.shade as THREE.BufferAttribute;
-    for (let at = 0; at < shade.count; at += 1) shade.setXY(at, this.shades[step][at], this.shades[step + 1][at]);
+    for (let at = 0; at < shade.count; at += 1) shade.setXY(at, this.shades[step][at], (this.shades[step + 1] ?? this.shades[0])[at]);
     shade.needsUpdate = true;
   }
 }

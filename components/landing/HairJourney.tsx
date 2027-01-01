@@ -91,7 +91,8 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
         if (gone || !canvas.current) return;
         const light = window.innerWidth < 768 || (navigator.hardwareConcurrency || 8) <= 2;
         const head = new Scene(canvas.current, {
-          strands: light ? 26000 : 42000,
+          strands: light ? 26000 : 52000,
+          fine: !light && !(navigator as { connection?: { saveData?: boolean } }).connection?.saveData,
           still,
           onReady: () => setReady(who),
           onLost: () => setFailed(true),
@@ -192,8 +193,8 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
               </article>
             ))}
             <article {...words(end)}>
-              <h2 className="journey-name"><span>{woman ? j.womanTitle : j.gameTitle}</span></h2>
-              <p className="site-body mt-1 max-w-[44ch] text-cream/80 lg:mt-4">{woman ? j.womanLead : j.gameLead}</p>
+              <h2 className="journey-name"><span>{share >= 1 ? (woman ? j.womanBack : j.gameBack) : woman ? j.womanTitle : j.gameTitle}</span></h2>
+              <p className="site-body mt-1 max-w-[44ch] text-cream/80 lg:mt-4">{share >= 1 ? j.backLead : woman ? j.womanLead : j.gameLead}</p>
               <p className="mt-3 flex items-baseline gap-3 lg:mt-5" aria-live="off"><span className="text-[2.1rem] font-semibold leading-none tracking-[-0.05em] tabular-nums lg:text-[4rem]"><Ltr>{woman ? `${Math.round(Math.min(1, share) * 100)}%` : formatNumber(Math.round((share * FULL_GRAFTS) / 10) * 10)}</Ltr></span><span className="site-label text-cream/70">{woman ? j.density : j.grafts}</span></p>
               <span aria-hidden className="mt-3 block h-1 max-w-sm bg-cream/20 lg:mt-4"><span className="block h-full origin-left bg-copper transition-transform duration-500 rtl:origin-right" style={{ transform: `scaleX(${Math.min(1, share)})` }} /></span>
               <div className="pointer-events-auto relative z-20 mt-2 flex min-h-11 flex-wrap items-center gap-x-6 gap-y-3 lg:mt-5">
