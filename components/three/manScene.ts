@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { addEyes, addSpot } from "@/components/three/eyes";
+import { breathe } from "@/components/three/device";
 import { dressForLight, matter } from "@/components/three/light";
 import { StoryScene } from "@/components/three/story";
 import { HairStrands } from "@/components/three/strands";
@@ -68,6 +69,8 @@ export class ManScene extends StoryScene {
       if (item.name === "scalp") this.prepare(item, material);
     });
     this.scene.add(root);
+    await breathe();
+    if (this.dead) return;
     wig.updateMatrixWorld(true);
     wig.traverse((item) => {
       if (item instanceof THREE.Mesh) this.wear(item);
@@ -237,6 +240,8 @@ export class ManScene extends StoryScene {
       uTime.value = this.clock;
       uUnder.value = THREE.MathUtils.smoothstep(this.place, 0.04, 0.5);
     }
+    // Hair that nobody can see is not worth drawing.
+    if (this.hair) this.hair.visible = this.place > 0.04 && back < 0.95;
     if (this.target) this.shade(this.target, back);
     // At the end his hair comes back lock by lock, growing out from the scalp.
     const grown = THREE.MathUtils.smoothstep(back, 0.15, 0.95);
