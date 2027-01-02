@@ -1,11 +1,13 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { addEyes, addSpot } from "@/components/three/eyes";
+import { dressForLight, matter } from "@/components/three/light";
 import { StoryScene } from "@/components/three/story";
 import { HairStrands } from "@/components/three/strands";
 import { flatten, hairLeft, insideHairline, type ScalpPoint } from "@/lib/hairField";
 import type { HairType } from "@/lib/hairTypes";
 import { seeded } from "@/lib/strands";
+import { modelFile } from "@/components/three/files";
 
 /** The story of his head, in order. Hair lost at one stage stays lost in the next. */
 const JOURNEY: readonly HairType[] = ["full", "shedding", "temples", "crown", "bald", "extensive", "bare"];
@@ -38,15 +40,18 @@ export class ManScene extends StoryScene {
   private cover = { value: 0 };
 
   protected async load(loader: GLTFLoader) {
-    const [{ scene: root }, { scene: wig }] = await Promise.all([loader.loadAsync("/models/head-bald.glb"), loader.loadAsync("/models/head-hair.glb")]);
+    const [{ scene: root }, { scene: wig }] = await Promise.all([loader.loadAsync(modelFile("head-bald.glb")), loader.loadAsync(modelFile("head-hair.glb"))]);
     if (this.dead) return;
     root.updateMatrixWorld(true);
     root.traverse((item) => {
       if (!(item instanceof THREE.Mesh)) return;
       const material = item.material as THREE.MeshStandardMaterial;
       const cloth = item.name === "shirt" || item.name === "collar";
-      material.roughness = cloth ? 0.95 : 0.56;
-      material.metalness = 0;
+      dressForLight(item, cloth ? "cloth" : "skin");
+      if (item.name !== "bust" && item.name !== "scalp") {
+        material.onBeforeCompile = (shader) => matter(shader, cloth ? "cloth" : "skin");
+        material.customProgramCacheKey = () => `journey-${cloth}`;
+      }
       if (cloth) material.color.set("#2c2244");
       if (material.map) material.map.anisotropy = 4;
       if (item.name === "bust") {
@@ -56,6 +61,7 @@ export class ManScene extends StoryScene {
         material.onBeforeCompile = (shader) => {
           addSpot(shader);
           addEyes(shader, "man", this.eyes);
+          matter(shader, "skin");
         };
         material.customProgramCacheKey = () => "journey-face";
       }
@@ -95,6 +101,7 @@ export class ManScene extends StoryScene {
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <common>", "#include <common>\nvarying float vShade;")
         .replace("#include <map_fragment>", "#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.06, 0.037, 0.023), clamp(vShade, 0.0, 1.0) * 0.8);");
+      matter(shader, "skin");
     };
     material.customProgramCacheKey = () => "journey-scalp";
 
@@ -125,9 +132,8 @@ export class ManScene extends StoryScene {
   /** His own hair: it thins out from the top while long strands lift off its surface. */
   private wear(mesh: THREE.Mesh) {
     const material = mesh.material as THREE.MeshStandardMaterial;
-    material.roughness = 0.6;
-    material.metalness = 0;
-    material.color.setRGB(1.14, 0.98, 0.84);
+    dressForLight(mesh, "hair");
+    material.color.setRGB(1.6, 1.36, 1.16);
     if (material.map) material.map.anisotropy = 4;
     material.bumpMap = material.map;
     material.bumpScale = 1;
@@ -149,8 +155,25 @@ export class ManScene extends StoryScene {
           }
           #include <map_fragment>
           // The scan carries slivers of skin along the hairline.
-          if (diffuseColor.r > 0.27 && vSpot.y < 0.95 && vSpot.z > -0.02) discard;`);
+          if (diffuseColor.r > 0.38 && vSpot.y < 0.95 && vSpot.z > -0.02) discard;`);
+      matter(shader, "hair");
     };
+    // Its shadow opens in the same locks.
+    const depth = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide });
+    depth.onBeforeCompile = (shader) => {
+      shader.uniforms.uGone = this.gone;
+      shader.uniforms.uTight = this.tight;
+      shader.vertexShader = shader.vertexShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform float uTight;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvSpot = (modelMatrix * vec4(position, 1.0)).xyz;\ntransformed += (vec3(0.0, 0.74, -0.01) - transformed) * uTight;");
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", "#include <common>\nvarying vec3 vSpot;\nuniform float uGone;")
+        .replace("#include <map_fragment>", `
+          vec3 cell = floor(vSpot * vec3(210.0, 34.0, 210.0));
+          float lock = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          if (clamp((1.0 - vSpot.y) / 0.62, 0.0, 1.0) * 0.45 + lock * 0.55 < uGone) discard;`);
+    };
+    mesh.customDepthMaterial = depth;
     material.customProgramCacheKey = () => "journey-hair";
 
     const strands = new HairStrands(mesh, Math.round(this.options.strands / 9));

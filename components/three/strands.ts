@@ -65,15 +65,15 @@ export const STRAND_FRAGMENT = /* glsl */ `
   }
 
   void main() {
-    vec3 key = normalize(vec3(0.5, 0.9, 0.75));
-    vec3 rim = normalize(vec3(-0.8, 0.5, -0.45));
+    vec3 key = normalize(vec3(0.58, 0.56, 0.6));
+    vec3 rim = normalize(vec3(-0.75, 0.37, -0.55));
     vec3 base = mix(uRoot, uTip, smoothstep(0.0, 1.0, vAlong) * 0.75 + vTone * 0.25) * (0.72 + 0.56 * vTone);
     base = mix(base, uGraft * (0.7 + 0.5 * vTone), vGraft * 0.85);
     float facing = 0.45 + 0.55 * max(0.0, dot(vUp, key));
     float wrap = sqrt(max(0.0, 1.0 - pow(dot(vTangent, key), 2.0)));
-    vec3 color = base * (0.5 + 0.9 * facing * wrap) * mix(0.42, 1.0, smoothstep(0.0, 0.55, vAlong));
-    color += (base * 1.1 + 0.018) * shine(key, 48.0) * 0.8 * facing;
-    color += (base + uGlow * (0.25 + 0.5 * vTone)) * shine(rim, 16.0) * 0.35;
+    vec3 color = base * (0.3 + 0.85 * facing * wrap) * mix(0.42, 1.0, smoothstep(0.0, 0.55, vAlong));
+    color += (base * 0.9 + 0.006) * shine(key, 48.0) * 0.6 * facing;
+    color += (base + uGlow * (0.25 + 0.5 * vTone)) * shine(rim, 22.0) * 0.16;
     gl_FragColor = vec4(color, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
@@ -191,7 +191,7 @@ export class HairStrands {
         uWidth: { value: 0.00125 * Math.sqrt(46000 / count) },
         uRoot: { value: new THREE.Color("#14100c") },
         uTip: { value: new THREE.Color("#524131") },
-        uGraft: { value: new THREE.Color("#a87650") },
+        uGraft: { value: new THREE.Color("#85593c") },
         uGlow: { value: new THREE.Color(0) },
       },
     });

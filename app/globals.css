@@ -1457,3 +1457,25 @@ html[data-seen] .journey {
 @media (min-width: 1024px) and (max-height: 779px) {
   .journey-mark > svg { max-height: 25svh; }
 }
+
+/* Same spot and size as the head in the 3D scene: by height on wide screens, by width on phones. */
+.journey-still {
+  position: absolute;
+  left: 50%;
+  top: 33%;
+  width: 149.5vw;
+  aspect-ratio: 1;
+  transform: translate(-50%, -50%);
+}
+
+@media (min-width: 1024px) {
+  .journey-still {
+    left: 66%;
+    top: 45.5%;
+    width: 100svh;
+  }
+
+  [dir="rtl"] .journey-still {
+    left: 34%;
+  }
+}
