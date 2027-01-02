@@ -1,9 +1,11 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { addEyes } from "@/components/three/eyes";
+import { dressForLight, matter, type Matter } from "@/components/three/light";
 import { StoryScene } from "@/components/three/story";
 import { HairStrands } from "@/components/three/strands";
 import { seeded } from "@/lib/strands";
+import { modelFile } from "@/components/three/files";
 
 /** Where the hair thins at each stop: half the width of the parting, and the share of hair lost inside it. */
 const STOPS: readonly [width: number, loss: number][] = [[0.006, 0], [0.022, 0.55], [0.038, 0.76], [0.058, 0.86], [0.096, 0.94]];
@@ -70,7 +72,7 @@ export class WomanScene extends StoryScene {
     this.grown.magFilter = this.grown.minFilter = THREE.LinearFilter;
     this.grown.unpackAlignment = 1;
     this.grown.needsUpdate = true;
-    const { scene: root } = await loader.loadAsync("/models/head-woman.glb");
+    const { scene: root } = await loader.loadAsync(modelFile("head-woman.glb"));
     if (this.dead) return;
     root.updateMatrixWorld(true);
     const parts: Record<string, THREE.Mesh> = {};
@@ -78,8 +80,12 @@ export class WomanScene extends StoryScene {
       if (!(item instanceof THREE.Mesh)) return;
       parts[item.name] = item;
       const material = item.material as THREE.MeshStandardMaterial;
-      material.metalness = 0;
-      material.roughness = item.name === "shirt" || item.name === "collar" ? 0.95 : 0.62;
+      const cloth = item.name === "shirt" || item.name === "collar";
+      dressForLight(item, cloth ? "cloth" : item.name === "hair" ? "strands" : "skin");
+      if (cloth) {
+        material.onBeforeCompile = (shader) => matter(shader, "cloth");
+        material.customProgramCacheKey = () => "journey-true";
+      }
       if (item.name === "shirt" || item.name === "collar") material.color.set("#3d2f5e");
       if (item.name === "hair") material.color.setRGB(1.05, 0.99, 0.92);
       if (material.map) material.map.anisotropy = 4;
@@ -96,14 +102,16 @@ export class WomanScene extends StoryScene {
     this.open(long, `
       float strand = chance(vec2(floor(vMapUv.x * 210.0), 5.0)) * 0.7 + chance(vec2(floor(vMapUv.x * 52.0), 9.0)) * 0.3;
       float less = uThin.y * (1.0 - uFilled) * (0.12 + 0.3 * vMapUv.y) + 0.35 * smoothstep(0.9, 1.0, vMapUv.y);
-      if (less > strand || lostAt(vSpot) * (1.0 - grownAt(vSpot)) > lockAt(vSpot)) discard;`);
-    this.open(parts.cap.material as THREE.MeshStandardMaterial, "if (lostAt(vSpot) > 0.02) discard;");
+      if (less > strand || lostAt(vSpot) * (1.0 - grownAt(vSpot)) > lockAt(vSpot)) discard;`, false, "strands");
+    this.open(parts.cap.material as THREE.MeshStandardMaterial, "if (lostAt(vSpot) > 0.02) discard;", false, "hair");
     this.open(parts.under.material as THREE.MeshStandardMaterial, `
       float bare = lostAt(vSpot) * (1.0 - uFilled);
       if (bare < 0.015) discard;
       // Hair roots darken the scalp, most of all where hair is left.
       float stubble = (1.0 - bare * 0.72) * (0.65 + 0.35 * lockAt(vSpot));
-      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.1, 0.055), clamp(stubble, 0.0, 1.0));`);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.17, 0.1, 0.055), clamp(stubble, 0.0, 1.0));`, false, null);
+    // The scalp lies under hair that the shadow map still counts, so it takes light without it.
+    parts.under.receiveShadow = parts.under.castShadow = parts.cap.castShadow = false;
     this.target = parts.under;
     this.scene.add(root);
 
@@ -116,7 +124,7 @@ export class WomanScene extends StoryScene {
     this.sprout(parts.under);
   }
 
-  private open(material: THREE.MeshStandardMaterial, body: string, face = false) {
+  private open(material: THREE.MeshStandardMaterial, body: string, face = false, kind: Matter | null = "skin") {
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uThin = this.thin;
       shader.uniforms.uGrown = { value: this.grown };
@@ -128,6 +136,7 @@ export class WomanScene extends StoryScene {
         .replace("#include <common>", `#include <common>\n${LOST}`)
         .replace("#include <map_fragment>", `#include <map_fragment>\n${body}`);
       if (face) addEyes(shader, "woman", this.eyes);
+      if (kind) matter(shader, kind);
     };
     material.customProgramCacheKey = () => `woman-${body.length}`;
   }
@@ -141,7 +150,7 @@ export class WomanScene extends StoryScene {
 
   /** Long fair strands that leave with the locks they belong to. */
   private fall(mesh: THREE.Mesh) {
-    const strands = new HairStrands(mesh, Math.round(this.options.strands / 8), this.region);
+    const strands = new HairStrands(mesh, Math.round(this.options.strands / 12), this.region);
     const { root, traits } = strands.mesh.geometry.attributes as Record<string, THREE.InstancedBufferAttribute>;
     const random = seeded(51);
     const fate = new Float32Array(strands.roots.length * 4);
@@ -153,7 +162,7 @@ export class WomanScene extends StoryScene {
       fate.set([when >= LAST ? 99 : Math.min(LAST - 0.6, when), random() * 2 - 1, random() * 2 - 1, 1 + random() * 3], at * 4);
       traits.setX(at, 0.1 + random() * 0.1);
     });
-    this.hair = this.falling(strands, fate, second, { root: "#6b5540", tip: "#d6c0a0" });
+    this.hair = this.falling(strands, fate, second, { root: "#5a4735", tip: "#b59c7e" });
   }
 
   /** Fine hair left on the scalp between the locks. It thins too, but some of it always stays. */
@@ -185,7 +194,7 @@ export class WomanScene extends StoryScene {
     strands.roots.forEach((_, at) => {
       fate[at * 4] = -9;
       second[at * 2 + 1] = -1;
-      traits.setX(at, 0.03 + random() * 0.03);
+      traits.setXYZW(at, 0.03 + random() * 0.03, traits.getY(at), traits.getZ(at), 0.3 + random() * 0.25);
       this.roots.push({ x: root.getX(at), z: root.getZ(at) });
     });
     this.sprouts = this.falling(strands, fate, second);
@@ -238,7 +247,8 @@ export class WomanScene extends StoryScene {
       uLoss.value = loss;
       uGame.value = game;
       hair.material.uniforms.uSurge.value = this.surge;
-      hair.material.uniforms.uLong.value = this.surge * 1.6;
+      hair.material.uniforms.uLong.value = this.surge * 0.5;
+      hair.material.uniforms.uLift.value = 0.12;
       hair.material.uniforms.uBack.value = this.restored * smooth(game, 0.5, 1);
       uTime.value = this.clock;
     }

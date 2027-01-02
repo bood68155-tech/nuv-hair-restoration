@@ -1,9 +1,10 @@
 import * as THREE from "three";
-import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { EyeLife, eyeUniforms } from "@/components/three/eyes";
+import { Rig } from "@/components/three/light";
 import { STRAND_FRAGMENT, type HairStrands } from "@/components/three/strands";
+import { modelFile } from "@/components/three/files";
 
 const VERTEX = /* glsl */ `
   attribute vec3 root;
@@ -19,6 +20,7 @@ const VERTEX = /* glsl */ `
   uniform float uBack;   // 1 when the hair is back as it was at the start
   uniform float uLong;   // planted hair grows longer as the head fills
   uniform float uSurge;  // the last scene: every root sends out a strong new hair
+  uniform float uLift;   // how far new hair stands up
   uniform float uUnder;  // 0 while his own long hair still covers the short strands
   varying float vAlong;
   varying float vTone;
@@ -48,7 +50,7 @@ const VERTEX = /* glsl */ `
       grown *= 1.0 + uLong * (second.x < 0.5 ? 1.0 : uSurge);
       // The new hair stands up and waves while it grows.
       float power = uSurge * (1.0 - uBack);
-      comb2 = normalize(comb + up * 0.5 * power + vec3(sin(uTime * 2.1 + traits.y * 9.0 + root.x * 14.0), 0.0, cos(uTime * 1.7 + traits.y * 7.0 + root.z * 14.0)) * 0.3 * power);
+      comb2 = normalize(comb + up * uLift * power + vec3(sin(uTime * 2.1 + traits.y * 9.0 + root.x * 14.0), 0.0, cos(uTime * 1.7 + traits.y * 7.0 + root.z * 14.0)) * 0.3 * power);
       grown *= 1.0 - smoothstep(0.35, 0.95, uBack);
       vGraft = second.x > 0.5 ? 0.0 : 1.0 - uBack;
     } else if (fall <= 0.0) {
@@ -109,7 +111,7 @@ export abstract class StoryScene {
   private pointerAim = new THREE.Vector2();
   protected eyes = eyeUniforms();
   private life = new EyeLife();
-  private lights: { light: THREE.DirectionalLight; power: number; x: number; y: number; z: number }[] = [];
+  private rig: Rig;
   private dust: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> | null = null;
   private drawn = 0;
   private beat = 0;
@@ -136,19 +138,7 @@ export abstract class StoryScene {
 
   constructor(private canvas: HTMLCanvasElement, protected options: StoryOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.renderer.toneMapping = THREE.NeutralToneMapping;
-    this.renderer.toneMappingExposure = 1;
-    const room = new THREE.PMREMGenerator(this.renderer);
-    this.scene.environment = room.fromScene(new RoomEnvironment(), 0.04).texture;
-    this.scene.environmentIntensity = 0.42;
-    room.dispose();
-    // The clinic at night: a warm lamp in front, the ring mirror and the violet window behind.
-    for (const [color, power, x, y, z] of [["#ffe6d2", 1.7, 1.2, 1.9, 1.8], ["#f3ecff", 0.55, -0.8, 0.1, 2], ["#9a78ff", 4.2, -2, 1.1, -1.5], ["#ffb07c", 2.4, 2.1, 0.9, -1.5]] as const) {
-      const light = new THREE.DirectionalLight(color, power);
-      light.position.set(x, y, z);
-      this.camera.add(light);
-      this.lights.push({ light, power, x, y, z });
-    }
+    this.rig = new Rig(this.renderer, this.scene, options.fine);
     this.scene.add(this.camera);
     // Ordinary screens get a sharper picture than their own pixels; slow machines step back down.
     this.ratio = options.fine ? Math.min(2, Math.max(1.6, window.devicePixelRatio)) : Math.min(2, window.devicePixelRatio);
@@ -236,7 +226,7 @@ export abstract class StoryScene {
   /** The story starts with lighter pictures. On large screens the full ones from the scans follow. */
   protected sharpen(material: THREE.MeshStandardMaterial, file: string) {
     if (!this.options.fine || !material.map) return;
-    new THREE.TextureLoader().load(`/models/${file}`, (picture) => {
+    new THREE.TextureLoader().load(modelFile(`${file}`), (picture) => {
       if (this.dead) return picture.dispose();
       const old = material.map!;
       picture.flipY = old.flipY;
@@ -275,8 +265,8 @@ export abstract class StoryScene {
       uniforms: {
         ...base,
         uWidth: { value: 0.00125 * Math.sqrt(46000 / this.options.strands) },
-        uLoss: { value: 0 }, uGame: { value: 0 }, uTime: { value: 0 }, uUnder: { value: 1 }, uBack: { value: 0 }, uSurge: { value: 0 }, uLong: { value: 0 },
-        uGlow: { value: new THREE.Color("#9c86d8") },
+        uLoss: { value: 0 }, uGame: { value: 0 }, uTime: { value: 0 }, uUnder: { value: 1 }, uBack: { value: 0 }, uSurge: { value: 0 }, uLift: { value: 0.5 }, uLong: { value: 0 },
+        uGlow: { value: new THREE.Color("#5b47a0") },
         ...(tones.root ? { uRoot: { value: new THREE.Color(tones.root) } } : {}),
         ...(tones.tip ? { uTip: { value: new THREE.Color(tones.tip) } } : {}),
       },
@@ -375,14 +365,7 @@ export abstract class StoryScene {
     const round = turn + sway + this.pointer.x * 0.07 + (1 - arrived) * 0.75;
     const tall = height + this.pointer.y * 0.035 + (this.options.still ? 0 : Math.sin(this.clock * 0.47) * 0.008) + (1 - arrived) * 0.1;
     this.camera.position.set(Math.sin(round) * Math.cos(tall) * distance, centre + Math.sin(tall) * distance, Math.cos(round) * Math.cos(tall) * distance);
-    // The lamps come up one after the other, then travel slowly round the head as the story goes on.
-    this.lights.forEach(({ light, power, x, y, z }, at) => {
-      const on = THREE.MathUtils.smoothstep(this.arrival, [0.3, 0.45, 0, 0.1][at], [0.85, 1, 0.45, 0.6][at]);
-      const swing = (at < 2 ? 0.28 : 0.42) * Math.sin(this.place * 1.35 + at * 1.7) + (at === 0 ? this.pointer.x * 0.25 : 0);
-      light.position.set(x * Math.cos(swing) + z * Math.sin(swing), y, z * Math.cos(swing) - x * Math.sin(swing));
-      light.intensity = power * on * (1 + pulse * (at < 2 ? 0.12 : 0.75));
-    });
-    this.scene.environmentIntensity = 0.42 * (0.12 + 0.88 * arrived);
+    this.rig.set(turn, this.place, this.arrival, pulse, moving || this.place !== this.aim || this.arrival < 1);
     if (!this.options.still) this.life.update(this.clock, step, this.eyes, this.camera.position, this.pointer);
     if (this.dust) {
       const { uTime, uSize, uShow } = this.dust.material.uniforms;
@@ -401,6 +384,7 @@ export abstract class StoryScene {
     this.slow = lag > 0.045 && lag < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 1);
     if (this.slow > 24 && this.ratio > 1.05) {
       this.slow = 0;
+      this.rig.ease();
       this.ratio = Math.max(1, this.ratio * 0.75);
       this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
     }
@@ -418,7 +402,7 @@ export abstract class StoryScene {
       material.map?.dispose();
       material.dispose();
     });
-    this.scene.environment?.dispose();
+    this.rig.dispose();
     this.renderer.dispose();
   }
 }
