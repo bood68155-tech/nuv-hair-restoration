@@ -1479,3 +1479,15 @@ html[data-seen] .journey {
     left: 34%;
   }
 }
+
+.journey-frame {
+  animation: still-in 0.6s both;
+}
+
+@keyframes still-in {
+  from { opacity: 0.25; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .journey-frame { animation: none; }
+}

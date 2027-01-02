@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { EyeLife, eyeUniforms } from "@/components/three/eyes";
+import { breathe, drawsInSoftware, Pace, ratioAt, warm } from "@/components/three/device";
 import { Rig } from "@/components/three/light";
 import { STRAND_FRAGMENT, type HairStrands } from "@/components/three/strands";
 import { modelFile } from "@/components/three/files";
@@ -133,15 +134,23 @@ export abstract class StoryScene {
   private last = 0;
   private seen = true;
   private ratio = 1;
-  private slow = 0;
+  private pace: Pace;
+  private finer: (() => void)[] = [];
+  private shown = false;
+  /** Share of the hairs that are drawn. Fewer hairs are drawn a little wider. */
+  private crowds: { shape: THREE.InstancedBufferGeometry; count: number; width: { value: number }; wide: number }[] = [];
   private resting = false;
 
   constructor(private canvas: HTMLCanvasElement, protected options: StoryOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.rig = new Rig(this.renderer, this.scene, options.fine);
+    if (drawsInSoftware(this.renderer)) {
+      this.renderer.dispose();
+      throw new Error("No graphics card");
+    }
+    this.rig = new Rig(this.renderer, this.scene);
     this.scene.add(this.camera);
-    // Ordinary screens get a sharper picture than their own pixels; slow machines step back down.
-    this.ratio = options.fine ? Math.min(2, Math.max(1.6, window.devicePixelRatio)) : Math.min(2, window.devicePixelRatio);
+    this.pace = new Pace(options.fine ? 1 : 0, options.fine ? 2 : 1);
+    this.ratio = ratioAt(this.pace.level);
     canvas.addEventListener("webglcontextlost", this.lost);
   }
 
@@ -173,8 +182,31 @@ export abstract class StoryScene {
     if (this.options.still) this.arrival = 1;
     else this.addDust();
     this.place = this.aim;
+    this.crowd();
+    await breathe();
+    if (this.dead) return;
+    await warm(this.renderer, this.scene, this.camera);
+    if (this.dead) return;
     this.wake();
-    this.options.onReady();
+  }
+
+  private crowd() {
+    const share = [0.55, 0.8, 1][this.pace.level];
+    for (const { shape, count, width, wide } of this.crowds) {
+      shape.instanceCount = Math.round(count * share);
+      width.value = wide / Math.sqrt(share);
+    }
+  }
+
+  /** Follows the machine: sharper and fuller when it has room, lighter when it does not. */
+  private settle() {
+    this.ratio = ratioAt(this.pace.level);
+    this.rig.step = [0.05, 0.03, 0.006][this.pace.level];
+    this.crowd();
+    this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
+    if (this.pace.level < 2) return;
+    this.finer.forEach((task) => task());
+    this.finer = [];
   }
 
   /** Motes in the light of the mirror. */
@@ -223,23 +255,22 @@ export abstract class StoryScene {
     this.wake();
   }
 
-  /** The story starts with lighter pictures. On large screens the full ones from the scans follow. */
+  /** The story starts with lighter pictures. The full ones from the scans come once the machine shows it has room. */
   protected sharpen(material: THREE.MeshStandardMaterial, file: string) {
     if (!this.options.fine || !material.map) return;
-    new THREE.TextureLoader().load(modelFile(`${file}`), (picture) => {
-      if (this.dead) return picture.dispose();
-      const old = material.map!;
-      picture.flipY = old.flipY;
-      picture.colorSpace = old.colorSpace;
-      picture.wrapS = old.wrapS;
-      picture.wrapT = old.wrapT;
-      picture.anisotropy = 8;
-      picture.offset.copy(old.offset);
-      picture.repeat.copy(old.repeat);
-      material.map = picture;
-      if (material.bumpMap) material.bumpMap = picture;
-      old.dispose();
-      this.wake();
+    this.finer.push(() => {
+      new THREE.ImageBitmapLoader().setOptions({ imageOrientation: "none" }).load(modelFile(file), (bitmap) => {
+        if (this.dead) return bitmap.close();
+        const old = material.map!;
+        const picture = old.clone();
+        picture.source = new THREE.Source(bitmap);
+        picture.anisotropy = 8;
+        picture.needsUpdate = true;
+        material.map = picture;
+        if (material.bumpMap) material.bumpMap = picture;
+        old.dispose();
+        this.wake();
+      });
     });
   }
 
@@ -273,6 +304,8 @@ export abstract class StoryScene {
     }));
     mesh.frustumCulled = false;
     this.scene.add(mesh);
+    const width = mesh.material.uniforms.uWidth as { value: number };
+    this.crowds.push({ shape, count: shape.instanceCount, width, wide: width.value });
     return mesh;
   }
 
@@ -381,12 +414,18 @@ export abstract class StoryScene {
     const inAir = this.place > 0.02 && this.place < this.final + 2 && this.place % 1 > 0.01;
     const busy = moving || this.place !== this.aim || this.arrival < 1 || this.pointer.distanceTo(this.pointerAim) > 0.01 || this.clock < this.until || Math.abs(this.extraAim - this.extra) > 0.001;
     this.resting = !busy && !inAir;
-    this.slow = lag > 0.045 && lag < 0.5 ? this.slow + 1 : Math.max(0, this.slow - 1);
-    if (this.slow > 24 && this.ratio > 1.05) {
-      this.slow = 0;
-      this.rig.ease();
-      this.ratio = Math.max(1, this.ratio * 0.75);
-      this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
+    if (!this.shown) {
+      // Only now is there something to see, so only now may the still picture go.
+      this.shown = true;
+      this.renderer.getContext().finish();
+      this.options.onReady();
+    } else if (!this.options.still && lag > 0 && lag < 2) {
+      const next = this.pace.take(lag);
+      if (next === "change") this.settle();
+      if (next === "stop") {
+        this.dead = true;
+        return this.options.onLost();
+      }
     }
     if ((busy || !this.options.still) && this.seen && !this.dead && !this.frame) this.frame = requestAnimationFrame(this.tick);
   };

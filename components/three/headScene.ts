@@ -3,6 +3,7 @@ import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { addEyes, eyeUniforms } from "@/components/three/eyes";
 import { dressForLight, matter, Rig, type Matter } from "@/components/three/light";
+import { drawsInSoftware, Pace, ratioAt, warm } from "@/components/three/device";
 import { HairStrands } from "@/components/three/strands";
 import { flatten, graftsPlanned, hairLeft } from "@/lib/hairField";
 import type { HairType } from "@/lib/hairTypes";
@@ -35,6 +36,8 @@ export interface HeadOptions { strands: number; dark?: boolean; still: boolean; 
 export class HeadScene {
   private renderer: THREE.WebGLRenderer;
   private rig: Rig;
+  private pace: Pace;
+  private beat = 0;
   private scene = new THREE.Scene();
   private camera = new THREE.PerspectiveCamera(26, 1, 0.1, 10);
   private loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -56,7 +59,12 @@ export class HeadScene {
 
   constructor(private canvas: HTMLCanvasElement, private options: HeadOptions) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: "high-performance" });
-    this.rig = new Rig(this.renderer, this.scene, options.strands > 30000);
+    if (drawsInSoftware(this.renderer)) {
+      this.renderer.dispose();
+      throw new Error("No graphics card");
+    }
+    this.rig = new Rig(this.renderer, this.scene);
+    this.pace = new Pace(options.strands > 30000 ? 1 : 0, options.strands > 30000 ? 2 : 1);
     this.scene.add(this.camera);
     canvas.addEventListener("webglcontextlost", this.lost);
   }
@@ -73,6 +81,8 @@ export class HeadScene {
     this.view = { turn: turn - (this.options.still ? 0 : 0.5), height };
     this.aim = { turn, height };
     await Promise.all(modelsFor(type).map((name) => this.load(name)));
+    if (this.dead) return;
+    await warm(this.renderer, this.scene, this.camera);
     if (this.dead) return;
     this.apply(true);
     this.options.onReady();
@@ -208,7 +218,7 @@ export class HeadScene {
 
   resize(width: number, height: number) {
     if (width === 0 || height === 0) return;
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    this.renderer.setPixelRatio(this.options.still ? Math.min(window.devicePixelRatio, 2) : ratioAt(this.pace.level));
     this.renderer.setSize(width, height, false);
     this.camera.aspect = width / height;
     this.camera.updateProjectionMatrix();
@@ -259,7 +269,17 @@ export class HeadScene {
     const { x, y, z } = this.camera.position;
     this.eyes.uGaze.value.set(x, y * 0.75 + 0.16, Math.max(0.9, z));
     this.renderer.render(this.scene, this.camera);
-    if (busy && this.seen) this.frame = requestAnimationFrame(this.tick);
+    const lag = (time - this.beat) / 1000;
+    this.beat = time;
+    if (busy && !this.options.still && lag > 0 && lag < 0.6) {
+      const next = this.pace.take(lag);
+      if (next === "change") this.resize(this.canvas.clientWidth, this.canvas.clientHeight);
+      if (next === "stop") {
+        this.dead = true;
+        return this.options.onLost();
+      }
+    }
+    if (busy && this.seen && !this.frame) this.frame = requestAnimationFrame(this.tick);
   };
 
   private place() {

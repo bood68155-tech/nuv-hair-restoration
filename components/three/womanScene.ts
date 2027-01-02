@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import type { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { addEyes } from "@/components/three/eyes";
+import { breathe } from "@/components/three/device";
 import { dressForLight, matter, type Matter } from "@/components/three/light";
 import { StoryScene } from "@/components/three/story";
 import { HairStrands } from "@/components/three/strands";
@@ -120,6 +121,8 @@ export class WomanScene extends StoryScene {
       this.weight[at] = lost(x, 1, z, ...STOPS[LAST]) > 0.3 ? 1 : 0;
     }
     this.fall(parts.hair);
+    await breathe();
+    if (this.dead) return;
     this.fine(parts.under);
     this.sprout(parts.under);
   }

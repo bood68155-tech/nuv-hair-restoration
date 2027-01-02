@@ -13,7 +13,7 @@ import type { StoryScene } from "@/components/three/story";
 import type { NextSlot } from "@/lib/availability";
 import { cn } from "@/lib/cn";
 import { formatDate, formatNumber } from "@/lib/format";
-import { HAIR_TYPE_STAGE, hairTypeImage, type HairType } from "@/lib/hairTypes";
+import { HAIR_TYPE_STAGE, type HairType } from "@/lib/hairTypes";
 import { hairTypesCopy } from "@/lib/hairTypesCopy";
 import type { Lang } from "@/lib/i18n";
 import { landing } from "@/lib/landing";
@@ -143,7 +143,7 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
     if (!ready) return;
     const slow = (navigator as { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (slow?.saveData || /2g|3g/.test(slow?.effectiveType ?? "")) return;
-    const files = ready === "man" ? ["/images/story-woman.webp", modelFile("head-woman.glb")] : ["/images/story-man.webp", modelFile("head-bald.glb"), modelFile("head-hair.glb")];
+    const files = ready === "man" ? ["/images/story/woman-0.webp", modelFile("head-woman.glb")] : ["/images/story/man-0.webp", modelFile("head-bald.glb"), modelFile("head-hair.glb")];
     const wait = setTimeout(() => files.forEach((file) => void fetch(file, { priority: "low" }).catch(() => undefined)), 2500);
     return () => clearTimeout(wait);
   }, [ready]);
@@ -179,11 +179,9 @@ export function HairJourney({ lang, open, next }: { lang: Lang; open: boolean; n
           <Image src="/images/clinic-night.webp" alt="" fill priority sizes="115vw" className="object-cover" />
         </div>
         <div className={cn(WRAP, "journey-mark absolute inset-x-0 top-0 pt-[4.9rem]")}><Wordmark rise /></div>
-        {/* Until the 3D scene is there, its own first picture stands on the same spot at the same size. */}
-        <div aria-hidden={active === 0 ? true : undefined} className={cn("transition-opacity duration-700", active === 0 ? "journey-still" : "absolute inset-x-5 bottom-[42svh] top-20 lg:bottom-32 lg:end-[6vw] lg:start-auto lg:top-24 lg:w-[42vw]", live && "opacity-0")}>
-          {active === 0
-            ? <Image key={who} src={`/images/story-${who}.webp`} alt="" fill priority sizes="(min-width: 1024px) 100vh, 150vw" />
-            : <Image src={hairTypeImage(stages[Math.min(active, stages.length - 1)].type)} alt="" fill sizes="(min-width: 1024px) 42vw, 90vw" className="head-fade object-contain object-bottom" />}
+        {/* Until the 3D scene has drawn itself, and on machines without 3D, its own pictures stand on the same spot. */}
+        <div aria-hidden className={cn("journey-still transition-opacity duration-700", live && "opacity-0")}>
+          <Image key={`${who}-${active}`} src={`/images/story/${who}-${active}.webp`} alt="" fill priority={active === 0} sizes="(min-width: 1024px) 100vh, 150vw" className="journey-frame" />
         </div>
 
         <div className={cn(WRAP, "relative flex h-full flex-col justify-end pb-6 pt-24 lg:pb-8")}>

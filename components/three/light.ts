@@ -27,7 +27,7 @@ const LAMPS = [
   // The key stands high to one side, so the nose, brow and hair throw real shadows.
   { color: "#ffe3cc", power: 3.1, at: [1.25, 1.2, 1.25], on: [0.3, 0.85], swing: 0.16 },
   { color: "#cdbfff", power: 0.6, at: [-1.5, 0.15, 1.5], on: [0.45, 1], swing: 0.16 },
-  { color: "#8f6bff", power: 3.6, at: [-1.5, 0.75, -1.15], on: [0, 0.45], swing: 0.3 },
+  { color: "#8f6bff", power: 2.7, at: [-1.5, 0.75, -1.15], on: [0, 0.45], swing: 0.3 },
   { color: "#ffb27e", power: 2.5, at: [1.55, 0.55, -1.3], on: [0.1, 0.6], swing: 0.3 },
 ] as const;
 
@@ -35,10 +35,12 @@ const LAMPS = [
 export class Rig {
   private group = new THREE.Group();
   private lamps: THREE.DirectionalLight[] = [];
-  private cast = { turn: 99, until: 0 };
+  private cast = { turn: 99 };
+  /** How far the light turns before its shadow follows. */
+  step = 0.03;
   private env: THREE.Texture;
 
-  constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene, private fine: boolean) {
+  constructor(private renderer: THREE.WebGLRenderer, private scene: THREE.Scene) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.98;
     renderer.shadowMap.enabled = true;
@@ -67,20 +69,12 @@ export class Rig {
     }
     const key = this.lamps[0];
     key.castShadow = true;
-    key.shadow.mapSize.setScalar(fine ? 2048 : 1024);
+    key.shadow.mapSize.setScalar(1024);
     Object.assign(key.shadow.camera, { left: -0.58, right: 0.58, top: 0.58, bottom: -0.58, near: 0.4, far: 3.6 });
     key.shadow.bias = -0.0006;
     key.shadow.normalBias = 0.006;
-    key.shadow.radius = fine ? 5 : 3;
+    key.shadow.radius = 3;
     key.shadow.intensity = 0.92;
-    // The violet window is strong enough to need a shadow too. Phones go without and get less of it.
-    const window2 = this.lamps[2];
-    window2.castShadow = fine;
-    window2.shadow.mapSize.setScalar(1024);
-    Object.assign(window2.shadow.camera, { left: -0.58, right: 0.58, top: 0.58, bottom: -0.58, near: 0.4, far: 3.6 });
-    window2.shadow.bias = -0.001;
-    window2.shadow.normalBias = 0.01;
-    window2.shadow.radius = 4;
   }
 
   /** `arrival` brings the lamps up one by one, `pulse` is the swell of the last scene, `changed` redraws the shadow. */
@@ -88,31 +82,22 @@ export class Rig {
     LAMPS.forEach(({ power, at: [x, y, z], on, swing }, index) => {
       const angle = swing * Math.sin(place * 1.35 + index * 1.7);
       this.lamps[index].position.set(x * Math.cos(angle) + z * Math.sin(angle), y, z * Math.cos(angle) - x * Math.sin(angle));
-      this.lamps[index].intensity = power * (index === 2 && !this.fine ? 0.6 : 1) * THREE.MathUtils.smoothstep(arrival, on[0], on[1]) * (1 + pulse * (index < 2 ? 0.1 : 0.7));
+      this.lamps[index].intensity = power * THREE.MathUtils.smoothstep(arrival, on[0], on[1]) * (1 + pulse * (index < 2 ? 0.1 : 0.7));
     });
     this.group.rotation.y = turn;
     this.scene.environmentRotation.y = turn;
     this.scene.environmentIntensity = 0.62 * (0.1 + 0.9 * (1 - (1 - arrival) ** 3));
     const now = turn + place * 0.2;
-    // On phones the shadow is drawn again only once the light has clearly moved.
-    if (changed || Math.abs(now - this.cast.turn) > (this.fine ? 0.0015 : 0.02)) {
+    // The shadow costs as much as the picture, so it is drawn again only once the light has clearly moved.
+    if (changed || Math.abs(now - this.cast.turn) > this.step) {
       this.cast.turn = now;
       this.renderer.shadowMap.needsUpdate = true;
     }
   }
 
-  /** For a machine that cannot keep up: one shadow, drawn less often. */
-  ease() {
-    if (!this.fine) return;
-    this.fine = false;
-    this.lamps[2].castShadow = false;
-    this.cast.turn = 99;
-  }
-
   dispose() {
     this.env.dispose();
     this.lamps[0].shadow.dispose();
-    this.lamps[2].shadow.dispose();
   }
 }
 
